@@ -15,6 +15,7 @@
   "dependencies": {
     "@ebo/core": "workspace:*",
     "@ebo/db": "workspace:*",
-    "@ebo/engine": "workspace:*"
+    "@ebo/engine": "workspace:*",
+    "@google/genai": "^3.9.0"
   }
 }

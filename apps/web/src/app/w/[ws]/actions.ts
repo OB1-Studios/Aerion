@@ -182,7 +182,7 @@ export async function setPolicy(slug: string, form: FormData) {
   refresh(slug);
 }
 
-/** Owner switch: read this workspace's documents with Vultr Serverless Inference, or with the offline rules only. */
+/** Owner switch: read this workspace's documents with the AI model, or with the offline rules only. */
 export async function setAiReading(slug: string, form: FormData) {
   const { user, ws } = await actor(slug, "own");
   const enabled = form.get("enabled") === "on";

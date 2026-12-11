@@ -13,7 +13,7 @@ import { getSession, myWorkspaces, requireUser } from "@/lib/session";
 import { authProblem, signInMustRestart } from "@/lib/two-factor";
 
 /** The version of the pilot terms and AI-processing wording a person agrees to at sign-up. */
-const CONSENT_VERSION = "2026-11-04";
+const CONSENT_VERSION = "2026-12-11";
 const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$/i;
 const MAX_OWNED_WORKSPACES = 5;
 

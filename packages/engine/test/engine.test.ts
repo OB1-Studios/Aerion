@@ -192,6 +192,60 @@ describe.skipIf(!dbUp)("weekly workflow on the simulated dataset", () => {
     expect(tx).toMatchObject({ amount: "500.00", currency: "USD", pkrAmount: "140000.00" });
   });
 
+  it("a photo is read but books nothing until a person confirms it", async () => {
+    const wsId = ids.uploads!;
+    const [ws] = await db.select().from(workspace).where(eq(workspace.id, wsId));
+    const [pkr] = await db.select().from(receivingAccount).where(and(eq(receivingAccount.workspaceId, wsId), eq(receivingAccount.kind, "pkr_account")));
+    const advice = creditAdviceText({
+      bankName: "SAMPLE BANK", adviceNumber: "ADV-PKR-261030-0002", adviceDate: "2026-11-02", valueDate: "2026-10-30",
+      beneficiary: "Ravi Code Works (Pvt) Ltd", iban: pkr!.iban!, amount: "600.00", currency: "USD",
+      pkrAmount: "168000.00", fxRate: "280.0000", remitter: "PHOTO CLIENT LLC", remitterBank: "SAMPLE (SIMULATED)", reference: "PO 78", purposeCode: "9186",
+    });
+    // Stands in for a model that can see: copies the picture out, then reads that text.
+    const seeing: EngineDeps = {
+      ...deps,
+      readers: {
+        intent: deps.readers.intent,
+        document: {
+          name: "fake",
+          async read(doc, ctx) {
+            if (doc.text) return deps.readers.document.read(doc, ctx);
+            expect(doc.bytes?.length).toBeGreaterThan(0);
+            const blank = doc.name === "blank.jpg";
+            const res = await deps.readers.document.read({ ...doc, text: blank ? null : advice }, ctx);
+            return { ...res, model: "gemini-test", transcript: blank ? undefined : { text: advice, legible: "yes", model: "gemini-test" } };
+          },
+        },
+      },
+    };
+    const jpg = (b: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, b]);
+    const up = await addUpload(deps, ws!, { name: "photo.jpg", bytes: jpg(1) }, { userId: "test-user" });
+    const blank = await addUpload(deps, ws!, { name: "blank.jpg", bytes: jpg(2) }, { userId: "test-user" });
+    const idOf = (r: typeof up) => (r.status === "added" ? r.documentId : "");
+    await runWorkspace(seeing, wsId, { kind: "manual" });
+
+    let [d] = await db.select().from(document).where(eq(document.id, idOf(up)));
+    expect(d).toMatchObject({ parseStatus: "needs_review", kind: "credit_advice" });
+    expect(d?.reviewReasons).toEqual(["Read from a picture, so nothing is booked until you compare it with the original and confirm."]);
+    expect((d!.extracted as { fields: Record<string, string> }).fields.amount).toBe("600.00");
+    expect(await db.select().from(transaction).where(eq(transaction.sourceDocumentId, idOf(up)))).toHaveLength(0);
+    // A picture nothing could be read from is put in front of a person, not dropped.
+    const [b] = await db.select().from(document).where(eq(document.id, idOf(blank)));
+    expect(b?.parseStatus).toBe("needs_review");
+
+    const fields = (d!.extracted as { fields: Record<string, string | null> }).fields;
+    await db
+      .update(document)
+      .set({ parseStatus: "pending", extracted: { ...d!.extracted, confirmed: { kind: "credit_advice", fields, by: "test-user", byName: "Test Person", at: new Date().toISOString() } } })
+      .where(eq(document.id, idOf(up)));
+    await runWorkspace(seeing, wsId, { kind: "manual" });
+    [d] = await db.select().from(document).where(eq(document.id, idOf(up)));
+    expect(d?.parseStatus, JSON.stringify(d?.reviewReasons)).toBe("parsed");
+    expect((d!.extracted as { transcript?: { text: string } }).transcript?.text).toBe(advice);
+    const [tx] = await db.select().from(transaction).where(eq(transaction.sourceDocumentId, idOf(up)));
+    expect(tx).toMatchObject({ amount: "600.00", currency: "USD", pkrAmount: "168000.00" });
+  });
+
   it("a queued run is claimed once when the worker and the web process race for it", async () => {
     const runId = await queueRun(deps, ids.freelancer!, { kind: "manual" });
     const claims = await Promise.all(Array.from({ length: 4 }, () => claimQueuedRun(db, runId)));

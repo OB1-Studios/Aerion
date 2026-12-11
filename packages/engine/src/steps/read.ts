@@ -13,6 +13,9 @@ import { bump, type StepContext, type Step } from "./types";
 type Account = typeof receivingAccount.$inferSelect;
 type Doc = typeof document.$inferSelect;
 
+/** Kinds that change the books: read from a picture, a person confirms them first. */
+const PICTURE_CONFIRMED = new Set<DocumentKind>(["credit_advice", "pasted_text", "eprc"]);
+
 const CONFIDENCE = { high: 0.95, medium: 0.7, low: 0.4 } as const;
 const compact = (s: string) => s.replace(/\s+/g, "").toUpperCase();
 
@@ -111,11 +114,12 @@ function confirmedResult(doc: Doc): DocumentReadResult | null {
 
 async function readOne(c: StepContext, readers: Readers, doc: Doc, accounts: Account[]): Promise<DocRead> {
   try {
-    const text = await documentText(await c.deps.storage.get(doc.storagePath), doc.mimeType);
+    const bytes = await c.deps.storage.get(doc.storagePath);
+    const text = await documentText(bytes, doc.mimeType);
     const res =
       confirmedResult(doc) ??
-      (await readers.document.read({ id: doc.id, name: doc.originalName, mimeType: doc.mimeType, text, kindHint: doc.kind === "other" ? null : doc.kind }, readContext(c, accounts, doc.receivedAt)));
-    return { text, res };
+      (await readers.document.read({ id: doc.id, name: doc.originalName, mimeType: doc.mimeType, text, bytes, kindHint: doc.kind === "other" ? null : doc.kind }, readContext(c, accounts, doc.receivedAt)));
+    return { text: text ?? res.transcript?.text ?? null, res };
   } catch (err) {
     return { error: String(err) };
   }
@@ -135,6 +139,14 @@ async function readDocument(c: StepContext, doc: Doc, accounts: Account[], read:
   let status: Doc["parseStatus"] = "parsed";
   let outcome: Record<string, unknown> = {};
 
+  // Text copied out of a picture is a model's reading, so it can't vouch for itself: the checks
+  // below still run, but nothing is applied until a person has compared it with the original.
+  const picture = res.transcript;
+  if (picture) {
+    if (PICTURE_CONFIRMED.has(kind)) reasons.push("Read from a picture, so nothing is booked until you compare it with the original and confirm.");
+    if (picture.legible !== "yes") reasons.push("Parts of the picture were hard to read.");
+  }
+
   const x = res.extraction;
   if (x && text) {
     for (const [field, e] of Object.entries(x.evidence)) {
@@ -151,6 +163,10 @@ async function readDocument(c: StepContext, doc: Doc, accounts: Account[], read:
       outcome = await importMarketplace(c, doc, text ?? "", accounts);
       break;
     case "statement": {
+      if (picture) {
+        reasons.push("A statement is imported from its CSV file, not from a picture.");
+        break;
+      }
       const r = await importStatement(db, c.w.ws.id, doc, text ?? "", accounts);
       outcome = { ...r };
       if ("action" in r) {
@@ -170,11 +186,12 @@ async function readDocument(c: StepContext, doc: Doc, accounts: Account[], read:
       break;
     case "eprc":
       if (!x) reasons.push("The fields could not be read.");
-      else outcome = await applyEprc(c, doc, x, reasons);
+      else if (!picture) outcome = await applyEprc(c, doc, x, reasons);
       break;
     case "screenshot":
     case "other":
-      if (!x) status = "skipped";
+      if (!x && !text && doc.source === "upload") reasons.push("It has no text that could be read automatically. Type its details in, or set it aside.");
+      else if (!x) status = "skipped";
       break;
     default:
       status = "skipped";
@@ -199,6 +216,7 @@ async function readDocument(c: StepContext, doc: Doc, accounts: Account[], read:
         evidence: x?.evidence ?? null,
         notes: x?.notes ?? null,
         outcome,
+        ...(picture ?? doc.extracted?.transcript ? { transcript: picture ?? doc.extracted?.transcript } : {}),
         ...(doc.extracted?.confirmed ? { confirmed: doc.extracted.confirmed } : {}),
       },
       fieldConfidence: x ? Object.fromEntries(Object.entries(x.evidence).map(([k, e]) => [k, CONFIDENCE[e.confidence]])) : null,

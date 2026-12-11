@@ -4,7 +4,7 @@ import { defaultDeps, imapReader, mailboxMailer, offlineReaders, type EngineDeps
 
 /**
  * Engine dependencies from the environment: database, document storage, the readers
- * (Vultr Serverless Inference when VULTR_INFERENCE_API_KEY is set, else the offline rules),
+ * (Gemini when GEMINI_API_KEY is set, else the offline rules),
  * and each workspace's own mailbox when one is connected (IMAP in, SMTP out).
  */
 export function depsFromEnv(env: Record<string, string | undefined> = process.env): EngineDeps {

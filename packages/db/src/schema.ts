@@ -723,7 +723,7 @@ export const modelCall = pgTable(
     runId: uuid("run_id"),
     runStepId: uuid("run_step_id"),
     documentId: uuid("document_id"),
-    purpose: text("purpose").$type<"classify" | "extract" | "reread" | "draft" | "intent" | "assistant" | "benchmark">().notNull(),
+    purpose: text("purpose").$type<"transcribe" | "classify" | "extract" | "reread" | "draft" | "intent" | "assistant" | "benchmark">().notNull(),
     model: text("model").notNull(),
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),

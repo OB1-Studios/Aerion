@@ -5,21 +5,20 @@ import { answerKey } from "@ebo/db/seed";
 import { documentText, offlineDocumentReader } from "@ebo/engine";
 import { benchmark, benchMarkdown, pct, type BenchReader } from "./bench";
 import { CANDIDATE_MODELS, LIST_PRICES } from "./catalog";
-import { inferenceClient } from "./client";
-import { DEFAULT_MODEL, readersFromEnv } from "./index";
+import { aiFromEnv, readersFromEnv } from "./index";
 import { modelReaders } from "./readers";
 
 const USAGE = `usage:
   models                      list the models this key can use
   try <file> [mime]           read one document with the configured model
   bench [options]             score readers against the answer key
-    --models a,b | candidates   models to compare (default: VULTR_INFERENCE_MODEL or ${DEFAULT_MODEL})
+    --models a,b | candidates   models to compare (default: the configured model)
     --set demo | stress | all   which documents (default all)
     --limit N                   an evenly spread sample of N documents
     --concurrency N             documents read at once per model (default 3)
     --schema                    strict json_schema output instead of JSON mode
     --out DIR                   also write DIR/benchmark.md and DIR/benchmark.json
-Models need VULTR_INFERENCE_API_KEY; without it, bench scores the layout rules only.
+Models need GEMINI_API_KEY (see aiFromEnv in index.ts for the alternatives); without it, bench scores the layout rules only.
 Only send simulated or consented documents.`;
 
 function flags(argv: string[]): Record<string, string | true> {
@@ -47,10 +46,10 @@ async function bench(argv: string[]) {
   }
 
   const readers: BenchReader[] = [{ name: "layout rules (no model)", reader: offlineDocumentReader }];
-  const apiKey = process.env.VULTR_INFERENCE_API_KEY;
-  if (apiKey) {
-    const client = inferenceClient({ apiKey, baseUrl: process.env.VULTR_INFERENCE_URL || undefined });
-    let models = String(typeof f.models === "string" ? f.models : process.env.VULTR_INFERENCE_MODEL || DEFAULT_MODEL)
+  const ai = aiFromEnv();
+  if (ai) {
+    const { client } = ai;
+    let models = String(typeof f.models === "string" ? f.models : ai.model)
       .split(",")
       .map((m) => m.trim())
       .filter(Boolean);
@@ -61,8 +60,7 @@ async function bench(argv: string[]) {
       models = CANDIDATE_MODELS.filter((m) => available.has(m));
     }
     for (const model of models) {
-      const envIn = Number(process.env.VULTR_INFERENCE_USD_PER_M_IN ?? 0) || 0;
-      const envOut = Number(process.env.VULTR_INFERENCE_USD_PER_M_OUT ?? 0) || 0;
+      const price = model === ai.model ? ai.price : LIST_PRICES[model];
       readers.push({
         name: model,
         model: true,
@@ -70,13 +68,13 @@ async function bench(argv: string[]) {
           client,
           model,
           jsonMode: f.schema ? "schema" : "object",
-          usdPerMillionInput: envIn || LIST_PRICES[model]?.input || 0,
-          usdPerMillionOutput: envOut || LIST_PRICES[model]?.output || 0,
+          usdPerMillionInput: price?.input ?? 0,
+          usdPerMillionOutput: price?.output ?? 0,
         }).document,
       });
     }
   } else {
-    console.error("No VULTR_INFERENCE_API_KEY, so only the layout rules are scored.");
+    console.error("No model is configured, so only the layout rules are scored.");
   }
 
   console.error(`Reading ${docs.length} documents with ${readers.map((r) => r.name).join(", ")}…`);
@@ -99,22 +97,25 @@ async function bench(argv: string[]) {
   for (const r of runs) console.error(`${r.reader}: fields ${pct(r.summary.fields)}, kind ${pct(r.summary.kind)}, $${r.summary.costUsd.toFixed(4)}`);
 }
 
+const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
+
 async function main() {
   loadLocalEnv();
   const [cmd, file, mime] = process.argv.slice(2);
   if (cmd === "bench") return bench(process.argv.slice(3));
-  const apiKey = process.env.VULTR_INFERENCE_API_KEY;
-  if ((cmd === "models" || cmd === "try") && !apiKey) throw new Error("Set VULTR_INFERENCE_API_KEY first.");
+  const ai = aiFromEnv();
+  if ((cmd === "models" || cmd === "try") && !ai) throw new Error("Set GEMINI_API_KEY first.");
   if (cmd === "models") {
-    for (const m of await inferenceClient({ apiKey: apiKey!, baseUrl: process.env.VULTR_INFERENCE_URL || undefined }).models()) console.log(m);
+    for (const m of await ai!.client.models()) console.log(m);
     return;
   }
   if (cmd === "try" && file) {
     const readers = readersFromEnv()!;
-    const mimeType = mime ?? (file.endsWith(".svg") ? "image/svg+xml" : file.endsWith(".csv") ? "text/csv" : file.endsWith(".pdf") ? "application/pdf" : "text/plain");
-    const text = await documentText(new Uint8Array(readFileSync(file)), mimeType);
+    const mimeType = mime ?? (file.endsWith(".svg") ? "image/svg+xml" : file.endsWith(".csv") ? "text/csv" : file.endsWith(".pdf") ? "application/pdf" : (IMAGE_TYPES[file.split(".").pop()!.toLowerCase()] ?? "text/plain"));
+    const bytes = new Uint8Array(readFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), file)));
+    const text = await documentText(bytes, mimeType);
     const res = await readers.document.read(
-      { id: "cli", name: file.split("/").pop() ?? file, mimeType, text, kindHint: null },
+      { id: "cli", name: file.split("/").pop() ?? file, mimeType, text, bytes, kindHint: null },
       { workspaceName: "Ravi Code Works", legalName: "Ravi Code Works (Pvt) Ltd", ibans: ["PK33DEMO0001004410001234", "PK41DEMO0001004470005678"], receivedOn: new Date().toISOString().slice(0, 10) },
     );
     console.log(JSON.stringify(res, null, 2));

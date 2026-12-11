@@ -1,7 +1,7 @@
 import { FIELDS } from "@ebo/ai";
 import { formatAmount, formatRate } from "@ebo/core";
 import { document, getDb, run, storageFromEnv, transaction, type DocumentKind } from "@ebo/db";
-import { csvRecords, documentText, type ConfirmedReading } from "@ebo/engine";
+import { csvRecords, documentText, type ConfirmedReading, type Transcript } from "@ebo/engine";
 import { and, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -24,6 +24,7 @@ interface Extracted {
   evidence?: Record<string, { quote?: string | null; confidence?: string }> | null;
   notes?: string | null;
   confirmed?: ConfirmedReading;
+  transcript?: Transcript;
 }
 
 /** Who or what read the document, in words (the same reading as the badge on the documents list). */
@@ -36,7 +37,7 @@ function readerName(model: string | null): string {
     case "person":
       return "A person, by hand";
     case "model":
-      return `${model}, an AI model on Vultr Serverless Inference`;
+      return model?.startsWith("gemini") ? `${model}, Google's Gemini AI` : `${model}, an AI model`;
     default:
       return "—";
   }
@@ -153,7 +154,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                   <a href={fileUrl} target="_blank" rel="noreferrer" className="link">
                     open the original
                   </a>
-                  . {text ? "Below is its text layer, which is what the reader works from." : "It has no text layer (a scan or a photo), so a person reads it."}
+                  . {text ? "Below is its text layer, which is what the reader works from." : x.transcript ? "It has no text layer (a scan), so Gemini copied out the text below." : "It has no text layer (a scan or a photo), so a person reads it."}
                 </p>
                 {text ? <pre className="mt-3 max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-lg bg-canvas p-3 font-mono text-xs leading-relaxed text-ink">{text}</pre> : null}
               </div>
@@ -165,6 +166,11 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               <p className="p-4 text-sm text-muted">No preview for {mime}.</p>
             )}
           </Card>
+          {x.transcript ? (
+            <Card title="Text copied from the picture" sub={`By ${x.transcript.model}. Every value is checked against this text, and you check it against the picture.`}>
+              <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-ink">{x.transcript.text}</pre>
+            </Card>
+          ) : null}
         </div>
 
         <div className="min-w-0 space-y-6">

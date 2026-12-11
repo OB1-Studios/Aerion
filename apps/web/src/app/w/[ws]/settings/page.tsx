@@ -232,12 +232,12 @@ export default async function SettingsPage({ params, searchParams }: { params: P
         </Card>
 
         <Card title="Reading documents">
-          {reader.mode === "vultr" ? (
+          {reader.mode === "model" ? (
             <>
               <p className="text-sm text-ink">
                 {ws.aiReadingEnabled ? (
                   <>
-                    Vultr Serverless Inference, model <code>{reader.model}</code>. Every call is logged with tokens, cost and time on the run timeline; every extracted value is checked against the document text before it is used. If the model can&apos;t be
+                    Read by <code>{reader.model}</code>{reader.imageModel ? <>; photos and scans by <code>{reader.imageModel}</code>, and a person confirms those</> : null}. Every call is logged with tokens, cost and time on the run timeline; every extracted value is checked against the document text before it is used. If the model can&apos;t be
                     reached, the run falls back to the built-in layout rules.
                   </>
                 ) : (
@@ -248,7 +248,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
                 <form action={setAiReading.bind(null, slug)} className="mt-3 flex items-center gap-3">
                   <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="enabled" defaultChecked={ws.aiReadingEnabled} className="accent-[var(--accent)]" />
-                    Read documents with Vultr Serverless Inference
+                    Read documents with the AI model
                   </label>
                   <SubmitButton variant="secondary" pendingText="Saving…">
                     Save
@@ -257,14 +257,14 @@ export default async function SettingsPage({ params, searchParams }: { params: P
               ) : null}
             </>
           ) : (
-            <p className="text-sm text-ink">Built-in layout rules (no Vultr Serverless Inference key in this environment). They read the demo&apos;s simulated documents; with a key, the same fields come from the model.</p>
+            <p className="text-sm text-ink">Built-in layout rules (no AI model key in this environment). They read the demo&apos;s simulated documents; with a key, the same fields come from the model.</p>
           )}
           <p className="mt-2 text-xs text-muted">Models never write numbers into emails. CSV exports are always parsed by code.</p>
         </Card>
 
         <Card title={operator ? "Running on Vultr" : "Where your data lives"} className="xl:col-span-2">
           <p className="mb-3 text-sm text-ink">
-            Aerion runs on Vultr in Singapore: the app server, a managed PostgreSQL database with automatic backups, and private object storage for your documents. When an owner turns on AI reading, documents are read by Vultr Serverless Inference in Vultr&apos;s US data centres. Aerion never holds or moves money.
+            Aerion runs on Vultr in Singapore: the app server, a managed PostgreSQL database with automatic backups, and private object storage for your documents. When an owner turns on AI reading, documents are read by Google&apos;s Gemini. Aerion never holds or moves money.
           </p>
           {operator && platform?.credit ? (
             <Notice tone={platform.credit.low ? "amber" : "green"}>
@@ -282,7 +282,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
                   platform.inference
                     ? operator
                       ? [...platform.inference.models.map((m) => `${m.model}: ${m.inputTokens + m.outputTokens} tokens`), `this month ≈ USD ${platform.inference.totalCostUsd.toFixed(4)}`]
-                      : [reader.mode === "vultr" ? `Available (${reader.model})` : "Not available", "Used only where an owner switches it on"]
+                      : [reader.mode === "model" ? `Available (${reader.model})` : "Not available", "Used only where an owner switches it on"]
                     : ["Not set up in this environment"]
                 }
               />

@@ -56,7 +56,7 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
   ]);
   const running = lastRun?.status === "queued" || lastRun?.status === "running";
   const reader = readerInfo();
-  const byModel = reader.mode === "vultr" && ws.aiReadingEnabled;
+  const byModel = reader.mode === "model" && ws.aiReadingEnabled;
   const base = `/w/${slug}/documents`;
   const added = Number(sp.added ?? 0);
   const filtered = !!(kind || q);
@@ -91,7 +91,7 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
       ) : null}
 
       {canAct(role) ? (
-        <Card title="Add documents" sub={byModel ? `Read by Vultr Serverless Inference (${reader.model}); every value quotes its source and is checked by code. CSV exports are parsed by code.` : "Read by the built-in layout rules. Owners can switch on AI reading in Settings."} className="mb-6">
+        <Card title="Add documents" sub={byModel ? `Read by ${reader.model}${reader.imageModel ? ` (photos and scans by ${reader.imageModel}, and you confirm them)` : ""}; every value quotes its source and is checked by code. CSV exports are parsed by code.` : "Read by the built-in layout rules. Owners can switch on AI reading in Settings."} className="mb-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <form action={uploadDocuments.bind(null, slug)} className="space-y-3">
               <label className="block text-sm">
@@ -104,7 +104,7 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
                   accept=".pdf,.csv,.txt,.svg,.png,.jpg,.jpeg,.webp,application/pdf,text/csv,text/plain,image/*"
                   className="input w-full file:mr-3 file:rounded-md file:border-0 file:bg-sunken file:px-3 file:py-1 file:text-sm file:text-ink"
                 />
-                <span className="mt-1 block text-xs text-muted">PDF, CSV, text or images; up to 10 MB each and {UPLOAD_MAX_FILES} at a time.</span>
+                <span className="mt-1 block text-xs text-muted">PDF, CSV, text, or a photo or screenshot (PNG, JPEG, WebP); up to 10 MB each and {UPLOAD_MAX_FILES} at a time.</span>
               </label>
               <div className="flex flex-wrap items-end gap-3">
                 <label className="block text-sm">

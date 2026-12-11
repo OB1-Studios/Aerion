@@ -8,6 +8,8 @@ export const VULTR_INFERENCE_URL = "https://api.vultrinference.com/v1";
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
+  /** Pictures or PDFs sent with the message (Gemini only). */
+  media?: Array<{ mimeType: string; data: Uint8Array }>;
 }
 
 export interface ChatOptions {
@@ -16,6 +18,8 @@ export interface ChatOptions {
   /** JSON output: "object" asks for any JSON object; "schema" also sends the JSON schema (strict mode, if the model supports it). */
   json?: { mode: "object" } | { mode: "schema"; name: string; schema: Record<string, unknown> };
   maxTokens?: number;
+  /** How much the model reasons first (Gemini only; not every model takes "minimal"). */
+  thinking?: "minimal" | "low" | "medium" | "high";
 }
 
 export interface ChatResult {
@@ -87,6 +91,7 @@ export function inferenceClient(o: ClientOptions): InferenceClient {
   return {
     baseUrl,
     async chat(opts) {
+      if (opts.messages.some((m) => m.media?.length)) throw new InferenceError("this model server can't be sent pictures", null);
       const started = Date.now();
       const body: Record<string, unknown> = { model: opts.model, messages: opts.messages, temperature: 0, max_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS };
       if (opts.json?.mode === "object") body.response_format = { type: "json_object" };

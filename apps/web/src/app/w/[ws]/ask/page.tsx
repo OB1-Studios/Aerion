@@ -75,7 +75,7 @@ export default async function AskPage({ params, searchParams }: { params: Promis
           </Card>
           <p className="px-1 text-xs leading-relaxed text-muted">
             {planner
-              ? `Built-in rules read the question first. When they can't place it, ${planner.model} on Vultr Serverless Inference chooses the query from your client names and today's date, never amounts or documents, and Aerion checks its choice before using it.`
+              ? `Built-in rules read the question first. When they can't place it, ${planner.model} chooses the query from your client names and today's date, never amounts or documents, and Aerion checks its choice before using it.`
               : ws.aiReadingEnabled
                 ? "Built-in rules read each question. No AI model is set up in this environment."
                 : "Built-in rules read each question. AI is switched off for this workspace in Settings."}

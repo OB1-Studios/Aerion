@@ -60,7 +60,7 @@ const SCHEMA = {
 } as const;
 
 /**
- * A planner on Vultr Serverless Inference. It sends the question, today's date and the
+ * A planner on the configured model (Gemini). It sends the question, today's date and the
  * client names (no amounts, documents or emails), and gets back only a query choice, which the
  * engine checks before using. One retry when the reply isn't JSON; every call is recorded.
  */

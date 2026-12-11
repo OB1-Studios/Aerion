@@ -31,7 +31,7 @@ export function SignUpForm({ next, email }: { next?: string; email?: string }) {
       <label className="flex gap-2 text-sm">
         <input type="checkbox" name="ai" defaultChecked={state.values ? v.ai === "on" : true} className="mt-1 accent-[var(--accent)]" />
         <span>
-          Read my documents with AI on Vultr Serverless Inference (in Vultr&apos;s US data centres). <span className="text-muted">Without this only the built-in layout rules read them, and more documents will need typing in by hand. Either way, numbers are always checked against the document.</span>
+          Read my documents, including photos, with Google&apos;s Gemini AI. <span className="text-muted">Without this only the built-in layout rules read them, and more documents will need typing in by hand. Either way, numbers are always checked against the document.</span>
         </span>
       </label>
       <SubmitButton pendingText="Creating your account…" className="w-full">

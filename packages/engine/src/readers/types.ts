@@ -4,7 +4,7 @@ import type { DocumentKind } from "@ebo/db";
 /**
  * Reading documents and emails (build kit sections 2 to 4). Two implementations share
  * these interfaces: the offline reader (layout rules for the simulated documents) and the
- * model reader (Vultr Serverless Inference). Code validates whatever either returns.
+ * model reader (Gemini). Code validates whatever either returns.
  */
 
 export type Confidence = "high" | "medium" | "low";
@@ -15,6 +15,8 @@ export interface DocumentInput {
   mimeType: string | null;
   /** Text layer: file text, or text recovered from an image. Null when there is none. */
   text: string | null;
+  /** The file itself, for a model that can look at a picture. */
+  bytes?: Uint8Array;
   /** The kind a person chose when uploading, if any. */
   kindHint: DocumentKind | null;
 }
@@ -28,7 +30,7 @@ export interface ReadContext {
 }
 
 export interface ModelCallRecord {
-  purpose: "classify" | "extract" | "reread" | "draft" | "intent" | "assistant" | "benchmark";
+  purpose: "transcribe" | "classify" | "extract" | "reread" | "draft" | "intent" | "assistant" | "benchmark";
   model: string;
   inputTokens: number;
   outputTokens: number;
@@ -68,6 +70,15 @@ export interface DocumentReadResult {
   model: string;
   promptVersion: string;
   calls: ModelCallRecord[];
+  /** Set when the document had no text of its own and a model copied it out of a picture. */
+  transcript?: Transcript;
+}
+
+/** The text of a photo, screenshot or scan, as a model read it. Quotes are checked against it. */
+export interface Transcript {
+  text: string;
+  legible: "yes" | "partly";
+  model: string;
 }
 
 export interface MessageInput {
