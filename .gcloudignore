@@ -1,0 +1,21 @@
+# What `gcloud builds submit` leaves out of the upload (same as .dockerignore).
+.gcloudignore
+.git
+.github
+**/node_modules
+**/.next
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+.pgdata
+.storage
+.backups
+private
+docs/builderspace/research
+**/*.real.pdf
+.env
+.env.*
+!.env.example
+infra/.state.json
+packages/vultr/openapi.json
+packages/vultr/openapi.trimmed.json

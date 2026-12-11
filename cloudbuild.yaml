@@ -1,0 +1,16 @@
+# Builds an image from the Dockerfile on Cloud Build and pushes it to Artifact Registry.
+# The Dockerfile's last stage is the worker, so the stage is named explicitly:
+#   gcloud builds submit --config cloudbuild.yaml --substitutions _IMAGE=<registry>/<repo>/web,_TARGET=web
+substitutions:
+  _TARGET: web
+  _IMAGE: ""
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "--target", "${_TARGET}", "-t", "${_IMAGE}:${BUILD_ID}", "-t", "${_IMAGE}:latest", "."]
+images:
+  - "${_IMAGE}:${BUILD_ID}"
+  - "${_IMAGE}:latest"
+options:
+  # The default machine (2 vCPUs, 8 GB) is in Cloud Build's free tier, and next.config.ts already builds with 2 workers.
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1800s

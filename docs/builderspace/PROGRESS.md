@@ -6,7 +6,7 @@ This repository is **public**. The research reports in `docs/builderspace/resear
 
 ## Rules
 
-- Create or bill nothing on Google Cloud or Firebase until the owner confirms the credits are claimed.
+- Create or bill nothing on Google Cloud or Firebase beyond the budget (see Checkpoint 7); the owner confirmed the credits on 2026-12-12.
 - Train nothing on Kaggle without the owner's approval.
 - Send only SIMULATED documents to the Gemini free tier.
 - Code decides; the model only reads. Anything read from a picture waits for a person.
@@ -78,6 +78,22 @@ The key is in `.env`. Both default models exist on it. In a browser, on simulate
 - The old vendor drawings (`assets/deploy.svg`, `assets/benchmark.svg`) are deleted; they're in git history.
 - Fixed: `docker-compose.yml` didn't pass the Gemini settings to the containers, so AI would have been off in a Docker deployment. Not tried: Docker isn't installed on this machine.
 
+### Checkpoint 7: live on Google Cloud (2026-12-12)
+
+The owner confirmed the credits. Project `gdp-event-uyb54g` (billing account "GDP Event Credit: BuilderSpace 2026"), region `asia-south1`. Live at https://aerion-706385395971.asia-south1.run.app.
+
+- **Cloud Run** `aerion`: the `web` image with `RUNS_INLINE=1`, 1 vCPU, 1 GiB, one instance, CPU always on (Next's `after()` needs it to finish a run). Service account `aerion-web@…`.
+- **Cloud SQL** `aerion-db`: Postgres 17, `db-g1-small`, 10 GB, no backups. Migrated, demo loaded with `reset-demo`.
+- **Cloud Storage** `gdp-event-uyb54g-aerion-docs` (private) through the S3 API with an HMAC key; **Secret Manager** holds `aerion-db-url`, `aerion-db-password`, `aerion-auth-secret`, `aerion-encryption-key`, `aerion-s3-secret`, `aerion-demo-password` (the last matches `DEMO_PASSWORD` in this machine's `.env`).
+- **Gemini on Vertex AI**, no key: lifts the free key's 15-a-minute limit. Checked with a real call from a laptop; not yet checked from Cloud Run (press Run now, then look for Gemini calls on the run's page).
+- **Budget** "Aerion hackathon": emails at $2.50, $4.50 and $5. Running cost about $0.11 an hour.
+- New: `cloudbuild.yaml` (builds the `web` stage), `.gcloudignore`, `scripts/cloud-db.ps1` (migrate, reset-demo, restore through the Cloud SQL Auth Proxy on port 5433).
+- The README now names Google Cloud and Gemini, at the owner's request: the judges score evidence of Google technology. This reverses the rule in Checkpoint 6.
+- Also fixed: a run cut off by a restart stayed "running" for good and stopped new mail starting runs (`packages/engine/src/abandoned.ts`); `pnpm db:migrate` did nothing on Windows; the local test database allowed too few connections for `pnpm test`.
+- Not on Google Cloud: no worker, so no Monday schedule, mailbox check, digests or nightly backup. Deploys are run by hand from a laptop.
+
+**Moving the teammate's data:** `pnpm backup` on his laptop; copy the file into `.backups/db/` here and his `.storage/ws` to `gs://gdp-event-uyb54g-aerion-docs/`; delete and recreate the `ebo` database (the restore refuses one with data); start the proxy; set `$env:BACKUP_KEY` to his `APP_ENCRYPTION_KEY` (or `BETTER_AUTH_SECRET` if that's empty); `powershell -File scripts\cloud-db.ps1 restore latest`.
+
 ## Stage checklist
 
 1. `pnpm dev:db`, then `pnpm local` (http://localhost:3000).
@@ -87,7 +103,7 @@ The key is in `.env`. Both default models exist on it. In a browser, on simulate
 
 ## Next step
 
-Rehearse. Then, once the owner confirms the Google credits: a paid key (lifts the 15-a-minute limit) and the Google Cloud deploy.
+Rehearse on the live URL. Check that a run there shows Gemini calls. Record the demo video. Move the teammate's data if it has more than the demo.
 
 ## Not verified yet
 

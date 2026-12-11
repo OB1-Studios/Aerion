@@ -1,7 +1,7 @@
 import "server-only";
 import { getDb, run, storageFromEnv } from "@ebo/db";
 import { readersFromEnv } from "@ebo/ai";
-import { claimQueuedRun, defaultDeps, imapReader, mailboxMailer, offlineReaders, queueRun, runWorkspace, type EngineDeps } from "@ebo/engine";
+import { claimQueuedRun, defaultDeps, failAbandonedRuns, imapReader, mailboxMailer, offlineReaders, queueRun, runWorkspace, type EngineDeps } from "@ebo/engine";
 import { eq } from "drizzle-orm";
 import { after } from "next/server";
 
@@ -34,6 +34,8 @@ export async function startRun(workspaceId: string, kind: "weekly" | "manual", u
   if (runsInline()) {
     after(async () => {
       try {
+        // With no worker, nothing else clears a run cut off by a restart of this process.
+        await failAbandonedRuns(d.db);
         if (!(await claimQueuedRun(d.db, runId))) return; // the worker took it
         await runWorkspace(d, workspaceId, { kind, triggeredBy: userId, runId });
       } catch (err) {

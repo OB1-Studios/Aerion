@@ -22,6 +22,8 @@
 
 [How it works](#how-it-works) · [Screenshots](#screenshots) · [Features](#features) · [Tech stack](#tech-stack) · [Architecture](#architecture) · [Run it locally](#run-it-locally) · [Deploy](#deploy)
 
+**Live demo:** [aerion-706385395971.asia-south1.run.app](https://aerion-706385395971.asia-south1.run.app), on Google Cloud. Press **Try the demo**; the data is fictional.
+
 </div>
 
 ---
@@ -243,14 +245,15 @@ Before building the pack, the page lists what the accountant will ask about, eac
 | **Background jobs** | pg-boss 12 | Run queue and schedules, kept in PostgreSQL, so there's no separate queue to run |
 | **Sign-in** | better-auth | Email and password, two-factor codes, anonymous demo sessions |
 | **Money** | decimal.js | Exact decimal amounts, never floating point |
-| **AI** | A swappable model behind one interface | Reading documents and photos, rewording, explaining. Optional |
+| **AI** | Google Gemini, on Vertex AI or with an API key, behind one interface | Reading documents and photos, rewording emails, explaining problems in English or Urdu, planning questions for Ask your books. Optional |
 | **PDF** | pdf-lib, unpdf | Making invoices and reports, reading bank PDFs |
 | **Email** | ImapFlow, mailparser, Nodemailer | Reading the mailbox and sending approved emails |
-| **Files** | Local folder, or any S3-compatible store | Documents, sent invoices and backups |
-| **Security** | AES-256-GCM | Sealing mailbox passwords and backups |
-| **Testing** | Vitest | 280+ tests, including whole weekly runs on a real database |
+| **Files** | Google Cloud Storage, any S3-compatible store, or a local folder | Documents, sent invoices and backups |
+| **Security** | AES-256-GCM, Google Secret Manager | Sealing mailbox passwords and backups; keeping the deployment's secrets |
+| **Testing** | Vitest | 281 tests, including whole weekly runs on a real database |
 | **Tooling** | pnpm workspaces, tsx, drizzle-kit, embedded PostgreSQL | One repository, no Docker needed to develop |
-| **Delivery** | Docker, Docker Compose, GitHub Actions | Images, deployment, checks on every pull request |
+| **Hosting** | Google Cloud Run, Cloud SQL for PostgreSQL, Cloud Build, Artifact Registry | The live deployment |
+| **Delivery** | Docker, Docker Compose, GitHub Actions | Images, deployment anywhere else, checks on every pull request |
 
 ---
 
@@ -266,6 +269,21 @@ Two processes share the same packages:
 - **`worker`** claims runs from the queue, and handles the Monday schedule, the mailbox check and the nightly backup.
 
 For local development, `web` can do the runs itself, so one process is enough.
+
+### On Google Cloud
+
+The live deployment is one Cloud Run service that also does the runs (`RUNS_INLINE=1`).
+
+| Google Cloud service | What it does for Aerion |
+| --- | --- |
+| **Cloud Run** | Serves the app and runs the weekly workflow. One instance with the CPU always on, so a run keeps going after the page has answered |
+| **Cloud SQL for PostgreSQL** | All records, sign-in sessions and the run history. Cloud Run reaches it over Cloud SQL's private socket |
+| **Cloud Storage** | Uploaded documents, photos and invoice PDFs, in a private bucket, through the S3-compatible API |
+| **Vertex AI (Gemini)** | Every model call. The app's service account is allowed to call Gemini, so there's no API key to leak |
+| **Secret Manager** | The database password, sign-in secret, encryption key and storage key. None are in the image or the repository |
+| **Cloud Build, Artifact Registry** | Build the image from the `Dockerfile` and keep it |
+
+Every Gemini call is stored with its purpose, model, tokens, cost and time, and each run's page lists them.
 
 ### Project structure
 
@@ -299,6 +317,9 @@ brand/          logo files
 
 You need **Node.js 22+** and **pnpm 10**. Docker isn't needed: PostgreSQL comes embedded.
 
+> [!TIP]
+> Node 25 and newer no longer include corepack. Install pnpm once with `npm install -g pnpm@10.34.9`, or put `npx pnpm@10.34.9` in front of each command below.
+
 ```bash
 pnpm install
 cp .env.example .env     # then set BETTER_AUTH_SECRET (openssl rand -hex 32) and DEMO_PASSWORD
@@ -331,8 +352,9 @@ Settings live in `.env`; `.env.example` explains each one.
 | `BETTER_AUTH_URL` | Yes | The app's address |
 | `APP_ENCRYPTION_KEY` | In production | Seals mailbox passwords and backups |
 | `DEMO_PASSWORD` | For the demo | Password for the demo accounts |
-| `S3_*` | Optional | S3-compatible storage. Empty means a local folder |
-| AI model settings | Optional | Turns on AI reading and rewording; see the section in `.env.example` |
+| `S3_*` | Optional | S3-compatible storage, such as Cloud Storage with an HMAC key. Empty means a local folder |
+| `GEMINI_API_KEY` | Optional | Turns on AI reading and rewording with a key from Google AI Studio |
+| `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_CLOUD_PROJECT` | Optional | Gemini on Vertex AI instead, with the machine's Google credentials. Takes precedence over the key |
 
 ### Commands
 
@@ -351,7 +373,25 @@ Settings live in `.env`; `.env.example` explains each one.
 
 ## Deploy
 
-Aerion runs anywhere that runs Docker, with a PostgreSQL database.
+### Google Cloud (the live demo)
+
+This is how the live demo was set up, with the Google Cloud CLI. Replace `PROJECT` with your project ID; the region is `asia-south1` (Mumbai).
+
+1. Turn on the APIs: `gcloud services enable run.googleapis.com sqladmin.googleapis.com sql-component.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com aiplatform.googleapis.com storage.googleapis.com`
+2. Create the database: Cloud SQL for PostgreSQL 17 (`--edition=enterprise --tier=db-g1-small`), a database `ebo` and a user `ebo`. The smallest tier allows only 25 connections, too few for the app.
+3. Create a service account for the app with `roles/cloudsql.client`, `roles/aiplatform.user` and `roles/secretmanager.secretAccessor`, a private bucket it can write to (`roles/storage.objectAdmin`), and an HMAC key for it.
+4. Put the secrets in Secret Manager: `DATABASE_URL` (`postgres://ebo:…@localhost/ebo?host=/cloudsql/PROJECT:asia-south1:INSTANCE`), `BETTER_AUTH_SECRET`, `APP_ENCRYPTION_KEY`, the HMAC secret and `DEMO_PASSWORD`.
+5. Build the image on Cloud Build. `cloudbuild.yaml` picks the `web` stage of the `Dockerfile`:
+   `gcloud builds submit --region=asia-south1 --config cloudbuild.yaml --substitutions _IMAGE=asia-south1-docker.pkg.dev/PROJECT/aerion/web,_TARGET=web .`
+6. Deploy to Cloud Run with `--add-cloudsql-instances`, `--port=3000`, `--no-cpu-throttling --min-instances=1 --max-instances=1`, the secrets from step 4, and `RUNS_INLINE=1`, `GOOGLE_GENAI_USE_VERTEXAI=true`, `GOOGLE_CLOUD_PROJECT`, `S3_ENDPOINT=https://storage.googleapis.com`, `S3_ACCESS_KEY` and `S3_BUCKET_DOCUMENTS`. Set `BETTER_AUTH_URL` to the service's URL.
+7. Create the tables and load the demo from your machine, through the [Cloud SQL Auth Proxy](https://cloud.google.com/sql/docs/postgres/sql-proxy) on port 5433:
+   `powershell -File scripts\cloud-db.ps1 migrate`, then `powershell -File scripts\cloud-db.ps1 reset-demo`. The script reads the secrets from Secret Manager and never prints them.
+
+With no worker service, the Monday schedule, the mailbox check, the digests and the nightly backup don't run there; a run starts when someone presses **Run now**.
+
+### Docker
+
+Aerion also runs anywhere that runs Docker, with a PostgreSQL database.
 
 1. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `APP_ENCRYPTION_KEY` in the environment.
 2. Run `docker compose up -d --build`. Migrations run first; `web` and `worker` start only if they succeed.
