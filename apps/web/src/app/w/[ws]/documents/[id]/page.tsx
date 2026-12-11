@@ -196,7 +196,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           <Card title="What the reader saw">
             <KeyValues
               rows={[
-                ["Read by", readerName(d.model)],
+                ["Read by", x.transcript && readerLabel(d.model).kind === "person" ? `${readerName(x.transcript.model)}, then checked by a person` : readerName(d.model)],
                 ["Classified as", `${documentKindLabel(x.classification?.kind ?? d.kind)}${x.classification?.confidence ? ` (${x.classification.confidence} confidence)` : ""}`],
                 ...(x.classification?.workspaceMatch === "no" || x.classification?.workspaceMatch === false ? ([["Addressed to us?", <Badge key="m" tone="red">no: different account holder</Badge>]] as Array<[string, React.ReactNode]>) : []),
                 ...(x.confirmed ? ([["Checked by", `${x.confirmed.byName}, ${clock(new Date(x.confirmed.at), ws.timezone)}`]] as Array<[string, string]>) : []),

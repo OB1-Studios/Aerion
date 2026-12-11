@@ -1,4 +1,4 @@
-import { addDays, dec, weekday, type IsoDate } from "@ebo/core";
+import { addDays, dec, isBusinessDay, type IsoDate } from "@ebo/core";
 import { document, documentKey, receivingAccount, sha256, type Db, type DocumentKind, type Storage } from "@ebo/db";
 import { adviceNo, creditAdviceText, fakeUetr } from "@ebo/db/seed";
 import { and, eq } from "drizzle-orm";
@@ -103,7 +103,7 @@ export async function addUpload(
 /** The last business day before a date (bank value dates don't fall on weekends). */
 function businessDayBefore(d: IsoDate): IsoDate {
   let x = addDays(d, -1);
-  while (weekday(x) >= 6) x = addDays(x, -1);
+  while (!isBusinessDay(x)) x = addDays(x, -1);
   return x;
 }
 

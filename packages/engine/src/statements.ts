@@ -1,4 +1,4 @@
-import { addDays, Decimal, dec, formatMoney, normalizeRef, weekday, type IsoDate } from "@ebo/core";
+import { addDays, Decimal, dec, formatMoney, normalizeRef, isBusinessDay, type IsoDate } from "@ebo/core";
 import { receivingAccount, transaction, transferLink, type Db, type document } from "@ebo/db";
 import { and, eq, ne } from "drizzle-orm";
 import { workspaceToday } from "./invoicing";
@@ -233,7 +233,7 @@ function addMonth(m: string): string {
 /** A weekday on or after `d` (or on or before it, for month-end entries), as banks post them. */
 const businessDay = (d: IsoDate, back = false) => {
   let x = d;
-  while (weekday(x) >= 6) x = addDays(x, back ? -1 : 1);
+  while (!isBusinessDay(x)) x = addDays(x, back ? -1 : 1);
   return x;
 };
 const csvCell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);

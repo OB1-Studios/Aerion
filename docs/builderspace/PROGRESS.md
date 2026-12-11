@@ -15,7 +15,7 @@ This repository is **public**. The research reports in `docs/builderspace/resear
 
 | # | Work | Status |
 | --- | --- | --- |
-| 1 | Gemini reads photos, screenshots and scanned PDFs | in progress |
+| 1 | Gemini reads photos, screenshots and scanned PDFs | built and tested against a stand-in Gemini; needs a real key to try |
 | 2 | Cut-down freelancer view: four menu items, no Vultr or Agent Rush branding | not started |
 | 3 | "Gemini writes, code checks": a wrong number is blocked live | not started |
 
@@ -33,6 +33,21 @@ How a photo flows now: Gemini copies its text out (`transcribe`) -> that text go
 - `packages/engine/src/steps/read.ts`: nothing read from a picture is booked until a person confirms, because the transcript is itself a model's reading. An uploaded picture nobody could read now goes to a person; before, it was silently marked "skipped".
 - Web: the document page shows the copied-out text; sign-up, settings and documents name Gemini. `CONSENT_VERSION` is bumped because the AI processor changed.
 - Tests: `packages/ai/test/pictures.test.ts`, and a photo case in `packages/engine/test/engine.test.ts`.
+
+### Checkpoint 2: ready to demo (2026-12-11)
+
+- The confirm form shows what was read first and folds the empty fields away. After confirming, the page credits Gemini and the person.
+- Demo photo of a SIMULATED advice, paying the oldest open invoice (run the workflow once first):
+  `pnpm -s --filter @ebo/worker cli sample-advice ravi-code-works | python3 scripts/demo-photo.py advice.jpg`
+- Fixed: sample advices and generated statements could be dated on a Sunday.
+- Checked in a real browser (Firefox): upload, read, confirm, booked as USD 2,900.00. 264 tests pass.
+
+## Next step
+
+1. The owner puts a key in `.env` as `GEMINI_API_KEY=` (https://aistudio.google.com/apikey).
+2. `pnpm --filter @ebo/ai models`, then `pnpm --filter @ebo/ai try <photo.jpg>`.
+3. The SDK calls the `v1` API by default. If Google rejects a setting, try `GOOGLE_GENAI_API_VERSION=v1beta`.
+4. Then item 2 of the plan.
 
 ## Not verified yet
 

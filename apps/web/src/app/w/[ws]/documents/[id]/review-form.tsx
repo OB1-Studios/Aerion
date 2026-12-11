@@ -16,6 +16,19 @@ export interface ReviewField {
 /** Check-and-confirm form for one document; the server applies the same checks as the run. */
 export function ReviewForm({ action, fields }: { action: (prev: ReviewState, form: FormData) => Promise<ReviewState>; fields: ReviewField[] }) {
   const [state, formAction] = useActionState(action, REVIEW_START);
+  // What was read comes first, so confirming doesn't mean scrolling past a page of empty boxes.
+  const read = fields.filter((f) => f.value || f.doubtful);
+  const shown = read.length ? read : fields;
+  const rest = read.length ? fields.filter((f) => !read.includes(f)) : [];
+  const row = (f: ReviewField) => (
+    <label key={f.name} className="grid min-w-0 grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
+      <span className="text-muted">
+        {f.label}
+        {f.doubtful ? <span className="block text-xs text-warning">check this</span> : null}
+      </span>
+      <input name={`f_${f.name}`} defaultValue={state.values?.[f.name] ?? f.value} title={f.note} className={`input w-full ${f.doubtful ? "ring-1 ring-warning" : ""}`} />
+    </label>
+  );
   return (
     // Keyed by what was sent, so a rejected attempt shows the values the person typed.
     <form action={formAction} key={JSON.stringify(state.values)} className="space-y-3">
@@ -29,17 +42,16 @@ export function ReviewForm({ action, fields }: { action: (prev: ReviewState, for
           </ul>
         </div>
       ) : null}
-      <div className="grid grid-cols-1 gap-3">
-        {fields.map((f) => (
-          <label key={f.name} className="min-w-0 text-sm">
-            <span className="mb-1 flex items-baseline justify-between gap-2 text-muted">
-              <span>{f.label}</span>
-              {f.doubtful ? <span className="text-xs text-warning">check this</span> : null}
-            </span>
-            <input name={`f_${f.name}`} defaultValue={state.values?.[f.name] ?? f.value} title={f.note} className={`input w-full ${f.doubtful ? "ring-1 ring-warning" : ""}`} />
-          </label>
-        ))}
-      </div>
+      <div className="grid grid-cols-1 gap-2">{shown.map(row)}</div>
+      {rest.length ? (
+        // Still part of the form when closed, so a field left empty is sent as empty.
+        <details open={state.problems.length > 0}>
+          <summary className="cursor-pointer text-sm text-muted hover:text-ink">
+            {rest.length} more field{rest.length === 1 ? "" : "s"} the reader found nothing for
+          </summary>
+          <div className="mt-2 grid grid-cols-1 gap-2">{rest.map(row)}</div>
+        </details>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton pendingText="Checking…">Confirm and apply</SubmitButton>
         <span className="text-xs text-muted">Leave a field empty if it isn&apos;t on the document. Amounts like 6400.00, dates like 2026-10-27.</span>

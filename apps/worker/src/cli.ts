@@ -1,7 +1,7 @@
 import { backupStorageFromEnv, createPool, getPool, loadLocalEnv, workspace } from "@ebo/db";
 import { runMigrations } from "@ebo/db/migrate";
 import { resetSharedDemo } from "@ebo/db/seed";
-import { advanceDemoClock, createBackup, listBackups, restoreBackup, runWorkspace } from "@ebo/engine";
+import { advanceDemoClock, createBackup, documentText, listBackups, restoreBackup, runWorkspace, sampleCreditAdvice } from "@ebo/engine";
 import { eq } from "drizzle-orm";
 import { depsFromEnv } from "./deps";
 
@@ -10,6 +10,7 @@ import { depsFromEnv } from "./deps";
  *   run <slug>         run the workflow now, in this process
  *   next-week <slug>   move a demo workspace's clock on 7 days, then run
  *   reset-demo         reload the shared demo workspaces (needs DEMO_PASSWORD)
+ *   sample-advice <slug>   the text of a SIMULATED credit advice paying the oldest open invoice (for scripts/demo-photo.py)
  *   backup             back up the database to Object Storage now (as the nightly job does)
  *   backups            list the stored backups
  *   restore <name|latest> <database url>
@@ -35,6 +36,10 @@ async function main() {
   } else if (cmd === "reset-demo") {
     if (!process.env.DEMO_PASSWORD) throw new Error("set DEMO_PASSWORD");
     console.log(await resetSharedDemo(deps.db, deps.storage, process.env.DEMO_PASSWORD));
+  } else if (cmd === "sample-advice") {
+    const sample = await sampleCreditAdvice(deps.db, (await bySlug(slug)).id);
+    if (!sample) throw new Error("not a demo workspace, or nothing is open");
+    console.log(await documentText(sample.bytes, "application/pdf"));
   } else if (cmd === "backup") {
     const storage = backupStorageFromEnv();
     const b = await createBackup(getPool(), storage, { keep: Number(process.env.BACKUP_KEEP) || 14 });
@@ -61,7 +66,7 @@ async function main() {
       await pool.end();
     }
   } else {
-    console.log("commands: run <slug> | next-week <slug> | reset-demo | backup | backups | restore <name|latest> <database url>");
+    console.log("commands: run <slug> | next-week <slug> | reset-demo | sample-advice <slug> | backup | backups | restore <name|latest> <database url>");
   }
 }
 
