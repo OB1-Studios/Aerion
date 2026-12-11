@@ -107,7 +107,10 @@ describe.skipIf(!dbUp)("rewording with a model", () => {
       expect(r.ok && r.text.explanation, f.kind).toBe(f.summary);
       expect(r.ok && r.check.failures, f.kind).toEqual([]);
     }
-    const wrong = await explainFlag(db, writer((s) => `${s} ۷۵۰`), wsId, flags[0]!.id, "ur");
+    expect((await explainFlag(db, writer((s) => s), wsId, flags[0]!.id, "ur")).ok).toBe(false); // English, or Roman Urdu, isn't Urdu
+    const urdu = await explainFlag(db, writer((s) => `یہ ایک مسئلہ ہے۔ ${s}`), wsId, flags[0]!.id, "ur");
+    expect(urdu.ok && urdu.check.ok).toBe(true);
+    const wrong = await explainFlag(db, writer((s) => `یہ رقم ہے ${s} ۷۵۰`), wsId, flags[0]!.id, "ur");
     expect(wrong.ok && wrong.check.ok).toBe(false);
   });
 });

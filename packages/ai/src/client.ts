@@ -20,6 +20,8 @@ export interface ChatOptions {
   maxTokens?: number;
   /** How much the model reasons first (Gemini only; not every model takes "minimal"). */
   thinking?: "minimal" | "low" | "medium" | "high";
+  /** One attempt of at most this long, when there is something else to try (Gemini only). */
+  giveUpAfterMs?: number;
 }
 
 export interface ChatResult {

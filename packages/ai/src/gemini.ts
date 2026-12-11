@@ -22,19 +22,27 @@ function toContent(m: ChatMessage): Content {
   return { role: m.role === "assistant" ? "model" : "user", parts: [...media, { text: m.content }] };
 }
 
+/** How long a "too many requests" reply asks us to wait, up to a minute (free keys get 15 requests a minute per model). */
+export function retryAfterMs(message: string): number {
+  const s = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(message)?.[1] ?? /retry in ([\d.]+)s/i.exec(message)?.[1];
+  return s ? Math.min(60_000, Math.ceil(Number(s) * 1000) + 500) : 0;
+}
+
 export function geminiClient(o: GeminiOptions): InferenceClient {
   const httpOptions = { timeout: o.timeoutMs ?? 60_000, ...(o.fetch ? { fetch: o.fetch } : {}) };
   const ai = "apiKey" in o ? new GoogleGenAI({ vertexai: false, apiKey: o.apiKey, httpOptions }) : new GoogleGenAI({ vertexai: true, project: o.project, location: o.location, httpOptions });
   const attempts = o.maxAttempts ?? 3;
 
-  async function retrying<T>(fn: () => Promise<T>): Promise<T> {
+  async function retrying<T>(fn: () => Promise<T>, tries = attempts): Promise<T> {
     let last: InferenceError | null = null;
-    for (let i = 0; i < attempts; i++) {
-      if (i) await new Promise((r) => setTimeout(r, (o.retryDelayMs ?? 1000) * 2 ** (i - 1)));
+    let wait = 0;
+    for (let i = 0; i < tries; i++) {
+      if (i) await new Promise((r) => setTimeout(r, Math.max(wait, (o.retryDelayMs ?? 1000) * 2 ** (i - 1))));
       try {
         return await fn();
       } catch (err) {
         const status = err instanceof ApiError ? err.status : null;
+        wait = status === 429 ? retryAfterMs((err as Error).message) : 0;
         last = new InferenceError(`Gemini: ${(err as Error).message}`.slice(0, 400), status);
         if (status != null && status !== 429 && status < 500) break; // a bad request won't get better
       }
@@ -52,6 +60,7 @@ export function geminiClient(o: GeminiOptions): InferenceClient {
           model: opts.model,
           contents: opts.messages.filter((m) => m.role !== "system").map(toContent),
           config: {
+            ...(opts.giveUpAfterMs ? { httpOptions: { timeout: opts.giveUpAfterMs }, abortSignal: AbortSignal.timeout(opts.giveUpAfterMs) } : {}),
             ...(system ? { systemInstruction: system } : {}),
             maxOutputTokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS, // thinking counts against this
             ...(opts.thinking ? { thinkingConfig: { thinkingLevel: THINKING[opts.thinking] } } : {}),
@@ -60,6 +69,7 @@ export function geminiClient(o: GeminiOptions): InferenceClient {
             ...(opts.json?.mode === "schema" ? { responseJsonSchema: opts.json.schema } : {}),
           },
         }),
+        opts.giveUpAfterMs ? 1 : attempts,
       );
       const u = res.usageMetadata;
       const first = res.candidates?.[0];

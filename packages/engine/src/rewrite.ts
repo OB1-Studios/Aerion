@@ -22,6 +22,8 @@ export interface WriteRequest {
   /** Who it's for: "a client", "the bank", "the business owner". */
   reader: string;
   parts: Record<string, string>;
+  /** Write in Urdu script instead of the text's own language. */
+  urdu?: boolean;
   /** Placeholders the model may use. */
   placeholders: string[];
   instruction: string;
@@ -69,7 +71,7 @@ export async function writeChecked(
   } catch {
     raw = null;
   }
-  if (!raw || !Object.keys(parts).every((k) => typeof raw[k] === "string" && raw[k].trim())) return { ok: false, problem: "Gemini didn't give a usable answer. Try again in a moment." };
+  if (!raw || !Object.keys(parts).every((k) => typeof raw[k] === "string" && raw[k].trim())) return { ok: false, problem: "Gemini is busy or didn't give a usable answer. Try again in a minute." };
 
   const written = Object.fromEntries(Object.keys(parts).map((k) => [k, (raw[k] as string).replace(/\r\n?/g, "\n").trim()]));
   const filled = Object.fromEntries(Object.entries(written).map(([k, v]) => [k, renderTemplate(v, evidence, opts)]));
@@ -126,6 +128,8 @@ export async function proposeRewrite(db: Db, writer: Writer, draftId: string, us
   return r;
 }
 
+const inUrdu = (r: WriteResult) => /\p{Script=Arabic}{2}/u.test(r.text.explanation ?? "");
+
 /** Figures a flag's summary shows that its evidence doesn't hold as shown (a rounded estimate, say). Code wrote them, so they may be repeated. */
 function ownFigures(summary: string, evidence: Evidence): Evidence {
   return Object.fromEntries(checkNumbers(summary, evidence, TEMPLATE_ALLOW_LIST).failures.map((x, i) => [`summary.figure_${i + 1}`, { type: "text" as const, value: x.text }]));
@@ -135,16 +139,21 @@ function ownFigures(summary: string, evidence: Evidence): Evidence {
 export async function explainFlag(db: Db, writer: Writer, workspaceId: string, flagId: string, language: "en" | "ur"): Promise<WriteResult | WriteProblem> {
   const [f] = await db.select().from(flag).where(and(eq(flag.workspaceId, workspaceId), eq(flag.id, flagId)));
   if (!f) return { ok: false, problem: "This problem no longer exists." };
-  return writeChecked(
+  const explain = () => writeChecked(
     db,
     writer,
     workspaceId,
     {
       task: "explain",
+      urdu: language === "ur",
       reader: "the business owner",
       parts: { explanation: f.summary },
-      instruction: `Explain this in two or three short sentences: what it means and why it matters.${language === "ur" ? " Write in simple Urdu, in Urdu script, with the placeholders left exactly as they are." : ""}`,
+      instruction: `Explain this in two or three short sentences: what it means and why it matters.`,
     },
     { ...ownFigures(f.summary, f.evidence), ...f.evidence },
   );
+  const r = await explain();
+  if (language === "en" || !r.ok || inUrdu(r)) return r;
+  const again = await explain(); // Gemini sometimes answers in Roman Urdu
+  return !again.ok || inUrdu(again) ? again : { ok: false, problem: "Gemini didn't answer in Urdu this time. Try again." };
 }

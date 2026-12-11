@@ -38,6 +38,13 @@ export interface ModelReaderOptions {
 /** Files Gemini can look at when they have no text layer. */
 const PICTURE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
 
+/**
+ * How long the picture model gets. On a free key on 2026-12-11, gemini-3.8-flash took 14 to 46
+ * seconds a photo and read even poor ones right; 3.5-flash-lite took 2 to 5 and got digits wrong on
+ * the poor ones. A person confirms every picture either way.
+ */
+const PICTURE_PATIENCE_MS = 40_000;
+
 /** What a person may call a picture that a model mistook for something with no fields to apply. */
 const HINTED_KINDS = new Set<DocumentKind>(["credit_advice", "pasted_text", "eprc"]);
 
@@ -63,7 +70,7 @@ export function modelReaders(o: ModelReaderOptions): Readers {
     parse: (raw: Record<string, unknown>) => T,
     schema: { name: string; schema: Record<string, unknown> } | null,
     log: ModelCallRecord[],
-    call: { maxTokens?: number; thinking?: ChatOptions["thinking"]; price?: { input: number; output: number } } = {},
+    call: { maxTokens?: number; thinking?: ChatOptions["thinking"]; giveUpAfterMs?: number; price?: { input: number; output: number } } = {},
   ): Promise<T> {
     const price = call.price ?? textPrice;
     const cost = (r: Pick<ChatResult, "inputTokens" | "outputTokens">) => ((r.inputTokens * price.input + r.outputTokens * price.output) / 1_000_000).toFixed(6);
@@ -73,7 +80,7 @@ export function modelReaders(o: ModelReaderOptions): Readers {
       const started = Date.now();
       let res: ChatResult;
       try {
-        res = await o.client.chat({ model, messages: convo, maxTokens: call.maxTokens, thinking: call.thinking, json: o.jsonMode === "schema" && schema ? { mode: "schema", ...schema } : { mode: "object" } });
+        res = await o.client.chat({ model, messages: convo, maxTokens: call.maxTokens, thinking: call.thinking, giveUpAfterMs: call.giveUpAfterMs, json: o.jsonMode === "schema" && schema ? { mode: "schema", ...schema } : { mode: "object" } });
       } catch (err) {
         log.push({ purpose, model, inputTokens: 0, outputTokens: 0, costUsd: "0", latencyMs: Date.now() - started, ok: false, error: (err as Error).message.slice(0, 500) });
         throw err;
@@ -92,7 +99,7 @@ export function modelReaders(o: ModelReaderOptions): Readers {
   }
 
   /** The text in a picture, copied out by the model; null when there is none to read. */
-  async function transcribe(doc: DocumentInput, imageModel: string, log: ModelCallRecord[]): Promise<Transcript | null> {
+  async function transcribeWith(doc: DocumentInput, imageModel: string, log: ModelCallRecord[], call: { giveUpAfterMs?: number; price?: { input: number; output: number } }): Promise<Transcript | null> {
     return jsonCall(
       "transcribe",
       imageModel,
@@ -109,8 +116,18 @@ export function modelReaders(o: ModelReaderOptions): Readers {
       },
       null,
       log,
-      { thinking: "low", price: o.imageUsdPerMillion },
+      { thinking: "low", ...call },
     );
+  }
+
+  /** The stronger model reads pictures best but can be slow or busy; then the everyday one reads it. */
+  async function transcribe(doc: DocumentInput, imageModel: string, log: ModelCallRecord[]): Promise<Transcript | null> {
+    if (imageModel === o.model) return transcribeWith(doc, imageModel, log, {});
+    try {
+      return await transcribeWith(doc, imageModel, log, { giveUpAfterMs: PICTURE_PATIENCE_MS, price: o.imageUsdPerMillion });
+    } catch {
+      return transcribeWith(doc, o.model, log, {});
+    }
   }
 
   const document: DocumentReader = {

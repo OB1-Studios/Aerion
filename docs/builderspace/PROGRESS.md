@@ -15,9 +15,9 @@ This repository is **public**. The research reports in `docs/builderspace/resear
 
 | # | Work | Status |
 | --- | --- | --- |
-| 1 | Gemini reads photos, screenshots and scanned PDFs | built and tested against a stand-in Gemini; needs a real key to try |
+| 1 | Gemini reads photos, screenshots and scanned PDFs | done, checked on the real Gemini |
 | 2 | Simpler screens: six sidebar sections, tabs, a More page; no Vultr in the app | done |
-| 3 | "Gemini writes, code checks": a wrong number is blocked live | built and tested against a stand-in Gemini; needs a real key to try |
+| 3 | "Gemini writes, code checks": a wrong number is blocked live | done, checked on the real Gemini |
 
 Not tonight: Google sign-in and Gmail, live agent feed, Firestore, Kaggle training.
 
@@ -63,16 +63,29 @@ Owner's rule: **hide, don't remove**. Everyday things stay up front; every other
 
 **On stage:** Home -> the "USD 750.00 short" email -> Review -> type "Say they still owe us USD 900.00" -> Reword -> blocked in red. Then Warmer -> green -> Use this version.
 
+### Checkpoint 5: tried on the real Gemini (2026-12-11)
+
+The key is in `.env`. Both default models exist on it. In a browser, on simulated data: photo -> every field right -> confirmed -> booked and matched; a wrong amount blocked; Urdu and English explanations.
+
+- **The free key allows 15 requests a minute per model**, and "Run now" on the office demo makes about 25. Aerion now waits as long as Google asks (a full run takes about 2 minutes; without a key, seconds). It used to give up and use the built-in rules.
+- **Photos are slow on `gemini-3.8-flash`: 14 to 46 seconds usually, once 128.** After 40 seconds the everyday model takes over. `gemini-3.5-flash-lite` takes 2 to 10 and read clean photos perfectly, but misread digits on two of three bad ones while claiming it could read everything. Hence 3.8 is the default. For a live demo with a clean photo, `GEMINI_IMAGE_MODEL=gemini-3.5-flash-lite` in `.env` is faster.
+- `gemini-3.5-flash`, `3.6-flash` and `3.7-flash` were no faster.
+- Asked for Urdu, Gemini tended to use Roman letters; the prompt is stronger now, and a Roman answer is retried, then refused.
+
+## Stage checklist
+
+1. `pnpm dev:db`, then `pnpm local` (http://localhost:3000).
+2. **At least 5 minutes before:** Reset, then Run now, and wait for it to finish. Don't press either on stage.
+3. Make the demo photo after that run, so it pays an open invoice (command under Checkpoint 2). Upload it once in rehearsal, then Reset and Run now again: the same file is refused as a duplicate.
+4. If Gemini is down: the numbers check works without it (Edit -> change 750.00 to 900.00 -> Save and check).
+
 ## Next step
 
-1. The owner puts a key in `.env` as `GEMINI_API_KEY=` (https://aistudio.google.com/apikey).
-2. `pnpm --filter @ebo/ai models`, then `pnpm --filter @ebo/ai try <photo.jpg>`.
-3. The SDK calls the `v1` API by default. If Google rejects a setting, try `GOOGLE_GENAI_API_VERSION=v1beta`.
-4. Rehearse the stage steps above on the real model. If it declines to write the wrong figure (it may, being well behaved), type it by hand instead: Edit -> change 750.00 to 900.00 -> Save and check. That is held the same way, and needs no Gemini.
+Rehearse. Then, once the owner confirms the Google credits: a paid key (lifts the 15-a-minute limit) and the Google Cloud deploy.
 
 ## Not verified yet
 
-- **No real Gemini call has been made**: there is no key yet. Model names (`gemini-3.5-flash-lite`, `gemini-3.8-flash`) and prices come from Google's docs; check with `pnpm --filter @ebo/ai models` and change them with `GEMINI_MODEL` / `GEMINI_IMAGE_MODEL`.
+- The free key's daily limit (see https://ai.dev/rate-limit). Prices in `catalog.ts` come from Google's docs.
 
 ## Known gaps
 

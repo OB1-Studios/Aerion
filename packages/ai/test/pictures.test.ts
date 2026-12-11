@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiFromEnv, geminiClient, inferenceClient, InferenceError, modelReaders, type ChatOptions, type InferenceClient } from "../src";
+import { aiFromEnv, geminiClient, inferenceClient, InferenceError, modelReaders, retryAfterMs, type ChatOptions, type InferenceClient } from "../src";
 
 const ctx = { workspaceName: "Ravi Code Works", legalName: "Ravi Code Works (Pvt) Ltd", ibans: ["PK41DEMO0001004470005678"], receivedOn: "2026-10-28" };
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
@@ -59,6 +59,15 @@ describe("reading a picture", () => {
     expect(client.sent).toHaveLength(1);
   });
 
+  it("the everyday model reads it when the picture model is too slow or busy", async () => {
+    const client = fake([new Error("timed out"), seen("yes"), classify("credit_advice"), extract]);
+    const res = await read(client);
+    expect(client.sent.slice(0, 2).map((s) => [s.model, s.giveUpAfterMs])).toEqual([["eyes", 40_000], ["text", undefined]]);
+    expect(res.transcript).toMatchObject({ model: "text" });
+    expect(res.extraction?.fields.amount).toBe("6400.00");
+    expect(res.calls.map((c) => c.ok)).toEqual([false, true, true, true]);
+  });
+
   it("a person's word for what it is beats a vague classification, never a specific one", async () => {
     expect((await read(fake([seen("yes"), classify("screenshot"), extract]), { ...photo, kindHint: "credit_advice" })).classification.kind).toBe("credit_advice");
     expect((await read(fake([seen("yes"), classify("eprc"), extract]), { ...photo, kindHint: "credit_advice" })).classification.kind).toBe("eprc");
@@ -116,6 +125,19 @@ describe("the Gemini client", () => {
     await expect(bad.client.chat(ask)).rejects.toMatchObject({ status: 400 });
     await expect(bad.client.chat(ask)).rejects.toBeInstanceOf(InferenceError);
     expect(bad.calls).toHaveLength(2); // one per chat
+  });
+
+  it("waits as long as a rate limit asks, up to a minute", () => {
+    expect(retryAfterMs('{"error":{"details":[{"retryDelay":"32s"}]}}')).toBe(32_500);
+    expect(retryAfterMs("Please retry in 7.25s.")).toBe(7_750);
+    expect(retryAfterMs('"retryDelay": "86400s"')).toBe(60_000);
+    expect(retryAfterMs("slow down")).toBe(0);
+  });
+
+  it("gives up after one attempt when there's something else to try", async () => {
+    const busy = gemini([429, { error: { code: 429, message: "slow down" } }], [200, reply]);
+    await expect(busy.client.chat({ ...ask, giveUpAfterMs: 1000 })).rejects.toMatchObject({ status: 429 });
+    expect(busy.calls).toHaveLength(1);
   });
 
   it("says when a prompt was blocked", async () => {
