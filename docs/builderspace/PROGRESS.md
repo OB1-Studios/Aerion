@@ -68,7 +68,7 @@ Owner's rule: **hide, don't remove**. Everyday things stay up front; every other
 The key is in `.env`. Both default models exist on it. In a browser, on simulated data: photo -> every field right -> confirmed -> booked and matched; a wrong amount blocked; Urdu and English explanations.
 
 - **The free key allows 15 requests a minute per model**, and "Run now" on the office demo makes about 25. Aerion now waits as long as Google asks (a full run takes about 2 minutes; without a key, seconds). It used to give up and use the built-in rules.
-- **Photos are slow on `gemini-3.8-flash`: 14 to 46 seconds usually, once 128.** After 40 seconds the everyday model takes over. `gemini-3.5-flash-lite` takes 2 to 10 and read clean photos perfectly, but misread digits on two of three bad ones while claiming it could read everything. Hence 3.8 is the default. For a live demo with a clean photo, `GEMINI_IMAGE_MODEL=gemini-3.5-flash-lite` in `.env` is faster.
+- **Photos are slow on `gemini-3.8-flash`: 14 to 46 seconds usually, once 128.** After 40 seconds the everyday model takes over. `gemini-3.5-flash-lite` takes 2 to 10 and read clean photos perfectly, but misread digits on one of three bad ones (two with less thinking) while claiming it could read everything. Hence 3.8 is the default. For a live demo with a clean photo, `GEMINI_IMAGE_MODEL=gemini-3.5-flash-lite` in `.env` is faster.
 - `gemini-3.5-flash`, `3.6-flash` and `3.7-flash` were no faster.
 - Asked for Urdu, Gemini tended to use Roman letters; the prompt is stronger now, and a Roman answer is retried, then refused.
 
