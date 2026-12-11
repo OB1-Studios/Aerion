@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" width="1000" height="360" role="img" aria-labelledby="title" aria-describedby="desc">
 <title id="title">Aerion</title>
-<desc id="desc">Banner: “The finance back office for Pakistan’s software houses and IT freelancers”, with three promises: never moves money, every number checked, runs on Vultr. On a dark green panel, a ledger slip for Monday, 09:00 Pakistan time shows a credit advice read (by the model), matched to an invoice and an ePRC item opened (by code), stamped MATCHED in gold.</desc>
+<desc id="desc">Banner: “The finance back office for Pakistan’s software houses and IT freelancers”, with three promises: never moves money, every number checked, you approve. On a dark green panel, a ledger slip for Monday, 09:00 Pakistan time shows a credit advice read (by the model), matched to an invoice and an ePRC item opened (by code), stamped MATCHED in gold.</desc>
 <style>
 .serif{font-family:'DM Serif Display',Georgia,'Times New Roman',serif;font-weight:400}
 .sans{font-family:Manrope,'Segoe UI',Helvetica,Arial,sans-serif}
@@ -25,9 +25,9 @@
 <rect x="264.2" y="238" width="187.5" height="34" rx="17" fill="#FFFFFF" stroke="#D3D9D2"/>
 <circle cx="281.2" cy="255" r="3.5" fill="#C9A15F"/>
 <text x="290.2" y="259.7" class="sans" font-size="13" font-weight="700" fill="#214F41">Every number checked</text>
-<rect x="459.7" y="238" width="127.4" height="34" rx="17" fill="#FFFFFF" stroke="#D3D9D2"/>
+<rect x="459.7" y="238" width="121" height="34" rx="17" fill="#FFFFFF" stroke="#D3D9D2"/>
 <circle cx="476.7" cy="255" r="3.5" fill="#C9A15F"/>
-<text x="485.7" y="259.7" class="sans" font-size="13" font-weight="700" fill="#214F41">Runs on Vultr</text>
+<text x="485.7" y="259.7" class="sans" font-size="13" font-weight="700" fill="#214F41">You approve</text>
 <!-- The ledger slip -->
 <rect x="648" y="56" width="316" height="236" rx="12" fill="#FFFFFF"/>
 <text x="672" y="92" class="sans" font-size="11" font-weight="700" letter-spacing="1.3" fill="#5F6963">MONDAY, 09:00 PAKISTAN TIME</text>

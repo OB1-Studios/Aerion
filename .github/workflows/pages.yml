@@ -1,7 +1,7 @@
 name: Deploy project site to GitHub Pages
 
 # Publishes the README as the project page (scripts/build-site.mjs).
-# The app itself needs a server and a database, so it runs on Vultr, not here.
+# The app itself needs a server and a database, so it runs elsewhere, not here.
 on:
   push:
     branches: [main]

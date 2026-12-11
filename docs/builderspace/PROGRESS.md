@@ -72,6 +72,12 @@ The key is in `.env`. Both default models exist on it. In a browser, on simulate
 - `gemini-3.5-flash`, `3.6-flash` and `3.7-flash` were no faster.
 - Asked for Urdu, Gemini tended to use Roman letters; the prompt is stronger now, and a Roman answer is retried, then refused.
 
+### Checkpoint 6: README rewritten (2026-12-11)
+
+- At the owner's request the README names no cloud or AI vendor and no hackathon: what Aerion does, the flow, the tech stack, how to run and deploy it. Screenshots are from the new screens; pick ones that show no model name when retaking them.
+- The old vendor drawings (`assets/deploy.svg`, `assets/benchmark.svg`) are deleted; they're in git history.
+- Fixed: `docker-compose.yml` didn't pass the Gemini settings to the containers, so AI would have been off in a Docker deployment. Not tried: Docker isn't installed on this machine.
+
 ## Stage checklist
 
 1. `pnpm dev:db`, then `pnpm local` (http://localhost:3000).

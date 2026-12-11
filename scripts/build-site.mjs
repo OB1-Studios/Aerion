@@ -2,7 +2,7 @@
 // rendered by GitHub's Markdown API, so it reads as it does on the repository page.
 //
 // GitHub Pages only serves static files. The app itself needs a server, a worker and a database,
-// so it runs on Vultr (see "Deploy on Vultr" in the README).
+// so it runs elsewhere (see "Deploy" in the README).
 //
 //   node scripts/build-site.mjs    writes _site/
 //

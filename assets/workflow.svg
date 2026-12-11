@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 674" width="1000" height="674" role="img" aria-labelledby="title" aria-describedby="desc">
 <title id="title">The weekly run</title>
-<desc id="desc">Eight steps run every Monday at 09:00 Pakistan time, or when someone presses Run now: plan, pull, read, reconcile, flag, draft, send, follow up. Code decides most steps, a model reads documents, and a person approves what is sent. Each step also shows what it did in the demo's first Monday run: 10 new items in the mailbox and 9 open invoices; 9 emails and a Payoneer export pulled in; 9 documents and 9 emails read in 17.8 s; 7 payments matched and 2 own transfers linked; 9 flags opened, 4 of them high; 6 emails and 3 tasks drafted with every number checked; 6 emails wait for a person to approve; a week later 4 flags close on their own.</desc>
+<desc id="desc">Eight steps run every Monday at 09:00 Pakistan time, or when someone presses Run now: plan, pull, read, reconcile, flag, draft, send, follow up. Code decides most steps, a model reads documents, and a person approves what is sent. Each step also shows what it did in the demo's first Monday run: 10 new items in the mailbox and 9 open invoices; 9 emails and a Payoneer export pulled in; 9 documents and 9 emails read and checked; 7 payments matched and 2 own transfers linked; 9 flags opened, 4 of them high; 6 emails and 3 tasks drafted with every number checked; 6 emails wait for a person to approve; a week later 4 flags close on their own.</desc>
 <style>
 .serif{font-family:'DM Serif Display',Georgia,'Times New Roman',serif;font-weight:400}
 .sans{font-family:Manrope,'Segoe UI',Helvetica,Arial,sans-serif}
@@ -64,7 +64,7 @@
 <line x1="528" y1="264" x2="711" y2="264" stroke="#E7EAE5"/>
 <text x="528" y="286" class="sans" font-size="10.5" font-weight="700" letter-spacing="1.3" fill="#5F6963">IN THE DEMO</text>
 <text x="528" y="308" class="sans" font-size="13" font-weight="600" fill="#29332F">9 documents and 9</text>
-<text x="528" y="326" class="sans" font-size="13" font-weight="600" fill="#29332F">emails read in 17.8 s</text>
+<text x="528" y="326" class="sans" font-size="13" font-weight="600" fill="#29332F">emails read and checked</text>
 <path d="M733 102H744" fill="none" stroke="#5F6963" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <!-- 4. Reconcile -->
 <rect x="749" y="64" width="219" height="276" rx="14" fill="#FFFFFF" stroke="#E7EAE5"/>
