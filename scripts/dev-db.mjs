@@ -20,7 +20,8 @@ const pg = new EmbeddedPostgres({
   // Laptop settings: the demo database is tiny, so keep Postgres small (defaults suit a server).
   postgresFlags: [
     "-c", "shared_buffers=32MB",
-    "-c", "max_connections=40",
+    // Postgres's default, as in CI: `pnpm test` runs many files at once, each with its own pool.
+    "-c", "max_connections=100",
     "-c", "work_mem=2MB",
     "-c", "maintenance_work_mem=16MB",
     "-c", "max_worker_processes=4",

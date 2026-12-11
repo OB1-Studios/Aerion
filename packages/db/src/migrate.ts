@@ -13,7 +13,8 @@ export async function runMigrations(url?: string): Promise<void> {
   }
 }
 
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()!)) {
+// Split on both separators: on Windows, argv[1] is a backslash path.
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop()!)) {
   loadLocalEnv();
   runMigrations()
     .then(() => console.log("migrations applied"))

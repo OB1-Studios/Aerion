@@ -1,5 +1,6 @@
 import { run, runStep, workspace, type Db } from "@ebo/db";
 import { and, eq, gt } from "drizzle-orm";
+import { ABANDONED_AFTER_MS } from "./abandoned";
 import { audit, demoMailer, loadContext, type EngineDeps } from "./context";
 import { offlineIntentReader } from "./readers/intent";
 import { offlineDocumentReader } from "./readers/offline";
@@ -68,7 +69,7 @@ export async function runWorkspace(deps: EngineDeps, workspaceId: string, opts: 
   const busy = await db
     .select({ id: run.id })
     .from(run)
-    .where(and(eq(run.workspaceId, workspaceId), eq(run.status, "running"), gt(run.startedAt, new Date(Date.now() - 15 * 60_000))));
+    .where(and(eq(run.workspaceId, workspaceId), eq(run.status, "running"), gt(run.startedAt, new Date(Date.now() - ABANDONED_AFTER_MS))));
   const other = busy.find((r) => r.id !== opts.runId);
   if (other) throw new Error(`a run is already in progress for this workspace (${other.id})`);
 

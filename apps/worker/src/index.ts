@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { backupStorageFromEnv, getPool, loadLocalEnv, run, sslFor, workspace } from "@ebo/db";
 import { purgeExpiredDemos } from "@ebo/db/seed";
-import { createBackup, queueRun, queueRunsForNewMail, runWorkspace, sendDueDigests } from "@ebo/engine";
+import { createBackup, failAbandonedRuns, queueRun, queueRunsForNewMail, runWorkspace, sendDueDigests } from "@ebo/engine";
 import { eq } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { depsFromEnv } from "./deps";
@@ -61,6 +61,8 @@ async function loop() {
 }
 
 async function main() {
+  const abandoned = await failAbandonedRuns(deps.db);
+  if (abandoned) console.log(`[worker] marked ${abandoned} cut-off run(s) as failed`);
   await boss.start();
   for (const q of ["weekly-runs", "purge-demos", "mailbox-check", "backup", "digests"]) await boss.createQueue(q);
   await boss.schedule("weekly-runs", "0 9 * * 1", null, { tz: "Asia/Karachi" });

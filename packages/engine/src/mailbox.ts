@@ -5,6 +5,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { ImapFlow } from "imapflow";
 import { simpleParser, type ParsedMail } from "mailparser";
 import nodemailer, { type Transporter } from "nodemailer";
+import { failAbandonedRuns } from "./abandoned";
 import { audit, type Mailer, type OutgoingEmail, type Workspace } from "./context";
 import { openSecret, sealSecret } from "./secrets";
 
@@ -367,6 +368,8 @@ export function mailboxMailer(db: Db, env: Env = process.env, transportFor: (con
 export async function queueRunsForNewMail(deps: { db: Db; mailbox?: MailboxReader }): Promise<{ checked: number; queued: number; errors: number }> {
   const { db, mailbox } = deps;
   if (!mailbox?.waiting) return { checked: 0, queued: 0, errors: 0 };
+  // A run cut off by a restart would otherwise count as busy below, and hold this workspace's mail back for good.
+  await failAbandonedRuns(db);
   const rows = await db
     .select({ conn: mailboxConnection })
     .from(mailboxConnection)
