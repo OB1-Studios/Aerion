@@ -319,13 +319,14 @@ export function Tabs({ items, label = "Views" }: { items: Array<{ href: string; 
 }
 
 /** Marks where a value came from, so nobody mistakes a suggestion or a sample for a record. */
-export function Provenance({ kind }: { kind: "simulated" | "model" | "rules" | "template" | "person" | "edited" }) {
+export function Provenance({ kind }: { kind: "simulated" | "model" | "rules" | "template" | "person" | "edited" | "written" }) {
   const t = {
     simulated: { tone: "violet" as const, label: "Simulated", title: "Fictional demo data" },
     model: { tone: "blue" as const, label: "Read by model", title: "Fields extracted by the language model, each quoting its source text, then checked by code" },
     rules: { tone: "gray" as const, label: "Read by rules", title: "Fields extracted by the built-in layout rules, no model involved" },
     template: { tone: "gray" as const, label: "From a template", title: "Written from a fixed template; every number filled and checked by code" },
     person: { tone: "green" as const, label: "Confirmed by a person", title: "A person checked or corrected these values" },
+    written: { tone: "blue" as const, label: "Worded by Gemini", title: "Gemini reworded this and a person accepted it; code filled in and checked every number" },
     edited: { tone: "green" as const, label: "Edited by a person", title: "A person rewrote this text; the numbers check ran on their words" },
   }[kind];
   return (

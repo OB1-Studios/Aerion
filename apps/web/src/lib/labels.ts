@@ -98,6 +98,8 @@ const AUDIT: Record<string, string> = {
   "flag.dismissed": "Flag dismissed",
   "draft.created": "Email drafted",
   "draft.edited": "Email edited",
+  "draft.rewrite_proposed": "Gemini reworded an email",
+  "draft.rewrite_blocked": "Gemini's wording refused",
   "draft.approved": "Email approved",
   "draft.rejected": "Email rejected",
   "draft.blocked": "Email held by the numbers check",

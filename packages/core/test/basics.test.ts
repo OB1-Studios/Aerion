@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addBusinessDays, businessDaysBetween, daysBetween, formatDateLong, formatDateShort, taxYearOf, dateInZone, clockNow } from "../src/dates";
-import { checkNumbers, ev, missingPlaceholders, renderTemplate } from "../src/evidence";
+import { checkNumbers, ev, missingPlaceholders, renderTemplate, toPlaceholders } from "../src/evidence";
 import { formatMoney, formatRate } from "../src/money";
 import { isLookalikeDomain, normalizeName, referenceMentionsInvoice } from "../src/normalize";
 import { decideSend } from "../src/policy";
@@ -94,6 +94,32 @@ describe("numbers check (data spec section 6)", () => {
   it("accepts lakh-grouped amounts", () => {
     const e = { pkr: ev.money("1899450", "PKR") };
     expect(checkNumbers(renderTemplate("Credited {{pkr}}.", e, { grouping: "lakh" }).text, e).ok).toBe(true);
+  });
+
+  it("blocks the right figure in the wrong currency, size or unit", () => {
+    for (const [text, caught] of [
+      ["Please send EUR 750.00.", "EUR 750.00"],
+      ["Please send €750.00.", "€750.00"],
+      ["Please send 750.00 euros.", "750.00 euros"],
+      ["Please send USD 750k.", "USD 750k"],
+      ["Please send 750 thousand.", "750 thousand"],
+      ["Please add 750%.", "750%"],
+    ] as const)
+      expect(checkNumbers(text, evidence).failures.map((f) => f.text), text).toEqual([caught]);
+    for (const text of ["Please send USD 750.00.", "Please send $750.", "Please send 750 US dollars.", "Please send 750.00 USD."]) expect(checkNumbers(text, evidence).ok, text).toBe(true);
+  });
+
+  it("blocks amounts written in words or in another script's digits", () => {
+    for (const text of ["You owe us three thousand.", "Take ten percent off.", "Send two hundred dollars.", "Rs ۷۵۰"]) expect(checkNumbers(text, evidence).ok, text).toBe(false);
+    for (const text of ["It's one of two open questions.", "A pound of flesh.", "Give us ten minutes."]) expect(checkNumbers(text, evidence).ok, text).toBe(true);
+  });
+
+  it("puts placeholders back in place of values, and filling them in again gives the same text", () => {
+    const e = { ...evidence, days: ev.int(2), due: ev.date("2026-11-12"), "client.name": ev.text("Al Noor") };
+    const text = "Al Noor paid USD 6,750.00 on 28 October 2026. 2 days late, due 12 November 2026, see Al Noors 2.50 and 12.";
+    const p = toPlaceholders(text, e);
+    expect(p).toBe("{{client.name}} paid {{received}} on {{payment.date}}. {{days}} days late, due {{due}}, see Al Noors 2.50 and 12.");
+    expect(renderTemplate(p, e).text).toBe(text);
   });
 
   it("notices placeholders a rewrite dropped", () => {

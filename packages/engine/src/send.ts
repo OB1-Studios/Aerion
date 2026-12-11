@@ -117,8 +117,12 @@ export async function approveAndSend(deps: SendDeps, draftId: string, userId: st
 /** The longest subject and text a person can give an email. */
 export const DRAFT_LIMITS = { subject: 200, body: 20_000 } as const;
 
-/** Marks a draft whose words a person wrote, so later runs keep them (see steps/draft.ts). */
+/** `draft_action.model` for text filled from a template, and for text a person wrote. Otherwise it's the model that wrote it. */
+export const FROM_TEMPLATE = "template";
 export const EDITED_BY_PERSON = "person";
+
+/** Whether someone chose this draft's words (by writing them, or accepting a model's), so later runs keep them (see steps/draft.ts). */
+export const keepsItsWords = (model: string | null): boolean => model != null && model !== FROM_TEMPLATE;
 
 export type EditDraftResult = { ok: true; changed: boolean; check: NumbersCheckResult } | { ok: false; problems: string[] };
 
@@ -126,9 +130,10 @@ export type EditDraftResult = { ok: true; changed: boolean; check: NumbersCheckR
  * A person rewrites an email before it goes. Their text gets the same numbers check as the
  * agent's: every amount, date and invoice number must still trace to the records, or the email
  * is held until it does. An edited email always waits for a person to approve it, whatever the
- * approval policy says, and the audit log keeps the text it replaced.
+ * approval policy says, and the audit log keeps the text it replaced. `writtenBy` is the model
+ * when the person is accepting its rewrite instead of their own words.
  */
-export async function editDraft(db: Db, draftId: string, userId: string, input: { subject: string; body: string }): Promise<EditDraftResult> {
+export async function editDraft(db: Db, draftId: string, userId: string, input: { subject: string; body: string }, writtenBy: string = EDITED_BY_PERSON): Promise<EditDraftResult> {
   const subject = input.subject.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
   const body = input.body
     .replace(/\r\n?/g, "\n")
@@ -149,11 +154,11 @@ export async function editDraft(db: Db, draftId: string, userId: string, input: 
 
   const check = checkNumbers(`${subject}\n${body}`, evidence, TEMPLATE_ALLOW_LIST);
   const decision: SendDecision = check.ok
-    ? { mode: "approve", reasons: ["A person edited this email, so a person approves it before it goes."] }
+    ? { mode: "approve", reasons: [writtenBy === EDITED_BY_PERSON ? "A person edited this email, so a person approves it before it goes." : "Gemini reworded this email, so a person approves it before it goes."] }
     : { mode: "blocked", reasons: ["A number in the edited text doesn't match the records. Fix it before it can be sent."] };
   await db
     .update(draftAction)
-    .set({ subject, bodyRendered: body, numbersCheck: check, sendDecision: decision, status: check.ok ? "draft" : "blocked", scheduledFor: null, rejectedReason: null, model: EDITED_BY_PERSON })
+    .set({ subject, bodyRendered: body, numbersCheck: check, sendDecision: decision, status: check.ok ? "draft" : "blocked", scheduledFor: null, rejectedReason: null, model: writtenBy })
     .where(eq(draftAction.id, d.id));
   await audit(db, {
     workspaceId: d.workspaceId,
@@ -167,6 +172,7 @@ export async function editDraft(db: Db, draftId: string, userId: string, input: 
       ...(subject !== d.subject ? { subject: { from: d.subject, to: subject } } : {}),
       ...(body !== d.bodyRendered ? { previousText: d.bodyRendered } : {}),
       numbersOk: check.ok,
+      ...(writtenBy !== EDITED_BY_PERSON ? { writtenBy } : {}),
       ...(check.ok ? {} : { unmatched: check.failures.map((f) => f.text) }),
       wasScheduled: d.status === "scheduled",
     },

@@ -147,6 +147,10 @@ function describe(action: string, d: Record<string, unknown>): string {
       const s = d.subject as { to?: string } | undefined;
       return `${s?.to ? `New subject: ${s.to}. ` : ""}${d.previousText ? "The text was changed; the old text is in the record. " : ""}${d.numbersOk ? "Every number still traces to the records." : `Held: ${Array.isArray(d.unmatched) ? (d.unmatched as string[]).join(", ") : "a number"} not in the records.`}`;
     }
+    case "draft.rewrite_proposed":
+      return `Asked for: "${str(d.instruction)}". ${str(d.model)} reworded it and every number traced to the records.`;
+    case "draft.rewrite_blocked":
+      return `Asked for: "${str(d.instruction)}". ${str(d.model)}'s version was refused${Array.isArray(d.unmatched) ? `: ${(d.unmatched as string[]).join(", ")} not in the records` : ""}. The email was not changed.`;
     case "flag.opened":
     case "flag.resolved":
       return str(d.summary) || flagKindLabel(str(d.kind));

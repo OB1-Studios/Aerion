@@ -1,3 +1,4 @@
+import { writerFromEnv } from "@ebo/ai";
 import { draftAction, flag, getDb, rule, task, user } from "@ebo/db";
 import { and, arrayContains, eq, inArray, isNull, or } from "drizzle-orm";
 import Link from "next/link";
@@ -9,7 +10,8 @@ import { flagTargets } from "@/lib/flag-links";
 import { FLAG_KIND, FLAG_STATUS_LABEL, flagKindLabel, SEVERITY_LABEL } from "@/lib/labels";
 import { ruleAbout, ruleName, ruleValue } from "@/lib/rules";
 import { canAct, requireWorkspace } from "@/lib/session";
-import { dismissFlag } from "../../actions";
+import { dismissFlag, explainFlagAction } from "../../actions";
+import { ExplainPanel } from "./explain";
 
 export const metadata = { title: "Flag" };
 
@@ -73,6 +75,7 @@ export default async function FlagPage({ params, searchParams }: { params: Promi
                 Open {target.label} →
               </Link>
             ) : null}
+            {ws.aiReadingEnabled && writerFromEnv() ? <ExplainPanel explain={explainFlagAction.bind(null, slug, f.id)} /> : null}
           </Card>
 
           {live && guide ? (

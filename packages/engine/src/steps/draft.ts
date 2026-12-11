@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { audit } from "../context";
 import { draftContext, loadBooks } from "../books";
 import { draftDueRetainers } from "../retainers";
-import { EDITED_BY_PERSON } from "../send";
+import { keepsItsWords } from "../send";
 import { bump, type Step } from "./types";
 
 /** A bank gets this many business days to answer a document request before a person chases it. */
@@ -104,8 +104,8 @@ export const draftStep: Step = {
         });
         created.push({ key: p.key, template: p.template, to: p.to, subject: p.subject, decision: p.decision });
         bump(c, `drafts_${status}`);
-      } else if ((existing.status === "draft" || existing.status === "blocked") && existing.model === EDITED_BY_PERSON) {
-        // A person rewrote this email: keep their words, bring the facts up to date, and check
+      } else if ((existing.status === "draft" || existing.status === "blocked") && keepsItsWords(existing.model)) {
+        // A person rewrote this email, or took a model's rewrite: keep those words, bring the facts up to date, and check
         // their text against those facts. If the records moved under it, it's held, not redrafted.
         const check = checkNumbers(`${existing.subject ?? ""}\n${existing.bodyRendered ?? ""}`, p.evidence, TEMPLATE_ALLOW_LIST);
         await db
@@ -116,7 +116,7 @@ export const draftStep: Step = {
             numbersCheck: check,
             status: check.ok ? "draft" : "blocked",
             rejectedReason: check.ok ? null : "The records changed after a person edited this email; a number in it no longer matches.",
-            sendDecision: check.ok ? { mode: "approve", reasons: ["A person edited this email, so a person approves it before it goes."] } : { mode: "blocked", reasons: ["A number in the edited text no longer matches the records."] },
+            sendDecision: check.ok ? { mode: "approve", reasons: ["This email was reworded, so a person approves it before it goes."] } : { mode: "blocked", reasons: ["A number in the edited text no longer matches the records."] },
           })
           .where(eq(draftAction.id, existing.id));
         refreshed.push(p.key);

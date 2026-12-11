@@ -1,15 +1,18 @@
-import { attachesInvoice, type FoundNumber } from "@ebo/core";
+import { writerFromEnv } from "@ebo/ai";
+import { attachesInvoice } from "@ebo/core";
 import { client, draftAction, flag, getDb, invoice } from "@ebo/db";
 import { and, eq, inArray } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { dedupe, highlight } from "@/components/numbers";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, KeyValues, Notice, PageHeader, Provenance, Status, severityTone } from "@/components/ui";
 import { clock, evidenceLabel, evidenceText, templateName } from "@/lib/format";
 import { canAct, requireWorkspace } from "@/lib/session";
-import { approveDraft, editDraftAction, rejectDraft } from "../../actions";
+import { acceptRewriteAction, approveDraft, editDraftAction, rejectDraft, rewriteDraftAction } from "../../actions";
 import { DraftEditor } from "./edit-form";
+import { RewritePanel } from "./rewrite";
 
 export const metadata = { title: "Email" };
 
@@ -17,6 +20,7 @@ const MODE_TEXT = { approve: "Needs a person", auto: "Sends automatically", dela
 const SEVERITY = { high: "High risk", medium: "Medium risk", info: "Info" } as const;
 
 const EDITED: Record<string, { tone: "green" | "amber"; text: string }> = {
+  gemini: { tone: "green", text: "Saved Gemini's version. Every number in it traces to the records; approve it when you're ready." },
   ok: { tone: "green", text: "Saved. Every number in your text traces to the records; approve it when you're ready." },
   held: { tone: "amber", text: "Saved, but held: a number in your text isn't in the records (marked in red below). Fix it and save again." },
   same: { tone: "green", text: "Nothing changed." },
@@ -51,7 +55,8 @@ export default async function DraftPage({ params, searchParams }: { params: Prom
   const acts = canAct(role);
   const editing = acts && editable && sp.edit === "1";
   const from = ws.settings?.mailboxAddress ?? `no-reply@${ws.emailDomain ?? "example.invalid"}`;
-  const edited = d.model === "person";
+  // A model wrote it, a person did, or it came from a template (null in older drafts).
+  const wrote = d.model === "person" ? "edited" : d.model && d.model !== "template" ? "written" : "template";
   const notice = sp.edited ? EDITED[sp.edited] : null;
 
   return (
@@ -65,7 +70,7 @@ export default async function DraftPage({ params, searchParams }: { params: Prom
         sub={
           <span className="flex flex-wrap items-center gap-2">
             <Status value={d.status} label={d.status === "blocked" ? "Held" : undefined} />
-            <Provenance kind={edited ? "edited" : "template"} />
+            <Provenance kind={wrote} />
             {inv[0] ? (
               <span>
                 <Link href={`${base}/clients/${inv[0].clientId}`} className="link">
@@ -161,6 +166,9 @@ export default async function DraftPage({ params, searchParams }: { params: Prom
               </p>
             </Card>
           ) : null}
+          {acts && editable && !editing && ws.aiReadingEnabled && writerFromEnv() ? (
+            <RewritePanel key={d.bodyRendered} rewrite={rewriteDraftAction.bind(null, slug, d.id)} accept={acceptRewriteAction.bind(null, slug, d.id)} />
+          ) : null}
           {d.rejectedReason && (d.status === "rejected" || d.status === "cancelled" || d.status === "failed") ? (
             <Notice tone="amber">
               {d.status === "failed" ? "Sending failed: " : d.status === "cancelled" ? "Cancelled: " : "Rejected: "}
@@ -180,7 +188,7 @@ export default async function DraftPage({ params, searchParams }: { params: Prom
                       <li key={f.text} className="flex items-baseline justify-between gap-3">
                         <span className={f.ok ? "tabular-nums text-ink" : "font-medium tabular-nums text-danger"}>{f.text}</span>
                         <span className="truncate text-right text-xs text-muted" title={f.matches.join(", ")}>
-                          {f.ok ? f.matches.map(evidenceLabel).join(", ") : "not in the records"}
+                          {f.ok ? f.matches.map(evidenceLabel).join(", ") : (f.why ?? "not in the records")}
                         </span>
                       </li>
                     ))}
@@ -258,36 +266,4 @@ function Row({ k, children }: { k: string; children: ReactNode }) {
       <span className="min-w-0 break-words text-ink">{children}</span>
     </div>
   );
-}
-
-function dedupe(found: FoundNumber[]): FoundNumber[] {
-  return [...new Map(found.map((f) => [f.text, f])).values()];
-}
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** Marks every number the check found, green when it traces to the evidence and red when it doesn't. */
-function highlight(text: string, found: FoundNumber[]): ReactNode[] {
-  const items = dedupe(found).sort((a, b) => b.text.length - a.text.length);
-  if (!items.length || !text) return [text];
-  const byText = new Map(items.map((f) => [f.text, f]));
-  const re = new RegExp(items.map((f) => escapeRe(f.text)).join("|"), "g");
-  const out: ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(re)) {
-    const f = byText.get(m[0])!;
-    out.push(text.slice(last, m.index));
-    out.push(
-      <mark
-        key={`${m.index}`}
-        title={f.ok ? `From the records: ${f.matches.map(evidenceLabel).join(", ")}` : "Not in the records"}
-        className={f.ok ? "rounded bg-success/15 px-0.5 text-inherit" : "rounded bg-danger/20 px-0.5 text-inherit"}
-      >
-        {m[0]}
-      </mark>,
-    );
-    last = m.index + m[0].length;
-  }
-  out.push(text.slice(last));
-  return out;
 }

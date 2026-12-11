@@ -2,6 +2,7 @@ export * from "./context";
 export * from "./books";
 export * from "./run";
 export * from "./send";
+export * from "./rewrite";
 export * from "./readers/types";
 export { offlineDocumentReader, classifyOffline, extractOffline, workspaceMatch, STATEMENT_HEADER } from "./readers/offline";
 export { offlineIntentReader, readIntentsOffline } from "./readers/intent";

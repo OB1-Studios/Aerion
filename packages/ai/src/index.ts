@@ -1,9 +1,10 @@
-import type { AskPlanner, Readers } from "@ebo/engine";
+import type { AskPlanner, Readers, Writer } from "@ebo/engine";
 import { modelAskPlanner } from "./ask";
 import { LIST_PRICES } from "./catalog";
 import { inferenceClient, type InferenceClient } from "./client";
 import { geminiClient } from "./gemini";
 import { modelReaders } from "./readers";
+import { modelWriter } from "./write";
 
 export * from "./ask";
 export * from "./bench";
@@ -13,6 +14,7 @@ export * from "./fields";
 export * from "./gemini";
 export * from "./prompts";
 export * from "./readers";
+export * from "./write";
 
 /** Text: classifying, extracting, emails and questions. Pictures go to a stronger model. */
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
@@ -111,4 +113,10 @@ export function askPlannerFromEnv(env: Env = process.env): AskPlanner | null {
   const ai = aiFromEnv(env);
   if (!ai) return null;
   return modelAskPlanner({ client: ai.client, model: ai.model, jsonMode: ai.jsonMode, usdPerMillionInput: ai.price.input, usdPerMillionOutput: ai.price.output });
+}
+
+/** The email writer on the same model, or null: then people edit emails by hand. */
+export function writerFromEnv(env: Env = process.env): Writer | null {
+  const ai = aiFromEnv(env);
+  return ai ? modelWriter({ client: ai.client, model: ai.model, usdPerMillionInput: ai.price.input, usdPerMillionOutput: ai.price.output }) : null;
 }

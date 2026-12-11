@@ -59,6 +59,22 @@ export function missingPlaceholders(template: string, rewritten: string): string
   return placeholdersIn(template).filter((p) => !have.has(p));
 }
 
+/**
+ * The other way round: puts placeholders back where a text shows a value, so a model can rework
+ * the wording without seeing the amounts, names or bank details.
+ */
+export function toPlaceholders(text: string, evidence: Evidence, opts: RenderOptions = {}): string {
+  const byText = new Map<string, string>();
+  for (const [key, v] of Object.entries(evidence)) {
+    const shown = formatEvidence(v, opts).trim();
+    if ((shown.length > 1 || v.type === "int") && !byText.has(shown)) byText.set(shown, key);
+  }
+  if (!byText.size) return text;
+  const values = [...byText.keys()].sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  // One pass, longest value first; never part of a longer word or number.
+  return text.replace(new RegExp(`(?<![\\p{L}\\d]|\\d[.,])(?:${values.join("|")})(?![\\p{L}\\d]|[.,]\\d)`, "gu"), (shown) => `{{${byText.get(shown)!}}}`);
+}
+
 export interface RenderResult {
   text: string;
   /** Placeholders with no value in the evidence set; the draft can't be sent. */
@@ -87,6 +103,8 @@ export interface FoundNumber {
   ok: boolean;
   /** Evidence names this value matches. */
   matches: string[];
+  /** Why it failed, when it's more than "not in the records". */
+  why?: string;
 }
 
 export interface NumbersCheckResult {
@@ -128,6 +146,24 @@ function iso(y: number, m: number, d: number): string | null {
   return isIsoDate(s) ? s : null;
 }
 
+const CURRENCIES = "USD|EUR|GBP|PKR|AED|SAR|QAR|CAD|AUD|NZD|CHF|SGD|SEK|NOK|DKK|JPY|CNY|INR";
+const CURRENCY_BEFORE = new RegExp(`(?:\\b(${CURRENCIES})|\\b(Rs)\\.?|([$€£₨]))\\s{0,2}-?$`, "i");
+const CURRENCY_AFTER = new RegExp(`^\\s{0,2}(?:(${CURRENCIES})\\b|([$€£₨])|(dollars?|euros?|pounds?|rupees?)\\b)`, "i");
+const SYMBOLS: Record<string, string[]> = { "€": ["EUR"], "£": ["GBP"], "₨": ["PKR"], RS: ["PKR"], EURO: ["EUR"], POUND: ["GBP"], RUPEE: ["PKR", "INR"], $: ["USD", "CAD", "AUD", "NZD", "SGD"] };
+SYMBOLS.DOLLAR = SYMBOLS.$!;
+
+/** The currencies a written mark ("USD", "Rs", "dollars") can mean. */
+function currenciesOf(mark: string): string[] {
+  const m = mark.toUpperCase();
+  return SYMBOLS[m] ?? SYMBOLS[m.replace(/S$/, "")] ?? [m];
+}
+
+const SCALE_AFTER = /^(?:k|m|mn|bn)\b|^\s?(?:hundred|thousand|lakh|lac|crore|million|billion)s?\b/i;
+const PERCENT_AFTER = /^\s?(?:%|percent\b|per cent\b)/i;
+const SPELLED = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety";
+/** Amounts that dodge a digit check: "three thousand", "ten percent", and digits of other scripts (۷۵۰). */
+const SPELLED_RE = new RegExp(`\\b(?:(?:${SPELLED}|a|half a)[ -])*(?:hundred|thousand|lakh|lac|crore|million|billion)s?\\b|\\b(?:${SPELLED})(?:[ -](?:${SPELLED}))?[ -](?:percent|per cent|dollars?|euros?|pounds?|rupees?)\\b|(?:(?![0-9])\\p{Nd})+`, "giu");
+
 function mask(text: string, start: number, length: number): string {
   return text.slice(0, start) + " ".repeat(length) + text.slice(start + length);
 }
@@ -135,7 +171,8 @@ function mask(text: string, start: number, length: number): string {
 /**
  * Every number and date in the rendered text must equal a value in the evidence set.
  * Identifiers (invoice numbers, IBANs, purpose codes) are text evidence or on the
- * allow-list, so their digits don't count as numbers. Anything else blocks the draft.
+ * allow-list, so their digits don't count as numbers. Anything else blocks the draft,
+ * including the right figure in the wrong currency, "750k" for 750, and amounts in words.
  */
 export function checkNumbers(rendered: string, evidence: Evidence, allow: string[] = []): NumbersCheckResult {
   const found: FoundNumber[] = [];
@@ -148,7 +185,7 @@ export function checkNumbers(rendered: string, evidence: Evidence, allow: string
       .map((v) => v.value),
     ...allow,
   ]
-    .filter((s) => /\d/.test(s))
+    .filter((s) => /\d/.test(s) || s.search(SPELLED_RE) >= 0)
     .sort((a, b) => b.length - a.length);
   for (const s of verbatim) {
     let idx = text.indexOf(s);
@@ -172,18 +209,43 @@ export function checkNumbers(rendered: string, evidence: Evidence, allow: string
     }
   }
 
-  // 3. Remaining numbers.
-  const numberValues: Array<{ key: string; value: Decimal }> = [];
-  for (const [k, v] of Object.entries(evidence)) {
-    if (v.type === "money") numberValues.push({ key: k, value: dec(v.amount) });
-    else if (v.type === "int") numberValues.push({ key: k, value: dec(v.value) });
-    else if (v.type === "pct" || v.type === "rate") numberValues.push({ key: k, value: dec(v.value) });
+  // 3. Amounts written so that a digit check would miss them.
+  for (const m of [...text.matchAll(SPELLED_RE)]) {
+    if (/\d[\d,.]*\s?$/.test(text.slice(0, m.index))) continue; // "2 million": the number itself is checked below
+    found.push({ text: m[0], kind: "number", ok: false, matches: [], why: "an amount has to be in plain digits to be checked" });
+    text = mask(text, m.index!, m[0].length);
   }
+
+  // 4. Remaining numbers, with the currency or % sign they carry.
+  const entries = Object.entries(evidence).flatMap(([key, v]): Array<{ key: string; type: EvidenceValue["type"]; value: Decimal; currency: string | null }> => {
+    if (v.type === "money") return [{ key, type: v.type, value: dec(v.amount), currency: v.currency }];
+    if (v.type === "int" || v.type === "pct" || v.type === "rate") return [{ key, type: v.type, value: dec(v.value), currency: null }];
+    return [];
+  });
   for (const m of text.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
     const raw = m[0].replace(/,+$/, "");
-    const value = dec(raw.replace(/,/g, ""));
-    const matches = numberValues.filter((n) => n.value.eq(value)).map((n) => n.key);
-    found.push({ text: raw, kind: "number", ok: matches.length > 0, matches });
+    const end = m.index! + raw.length;
+    const before = CURRENCY_BEFORE.exec(text.slice(Math.max(0, m.index! - 8), m.index));
+    const rest = text.slice(end, end + 16);
+    const after = before ? null : CURRENCY_AFTER.exec(rest);
+    const mark = (before ?? after)?.slice(1).find(Boolean);
+    const scale = SCALE_AFTER.exec(rest);
+    const percent = PERCENT_AFTER.exec(rest);
+    const same = entries.filter((n) => n.value.eq(dec(raw.replace(/,/g, ""))));
+    const fits = same.filter((n) => {
+      if (scale) return false;
+      if (percent) return n.type === "pct";
+      if (!mark) return true;
+      return n.type === "money" ? currenciesOf(mark).includes(n.currency!) : n.type === "rate"; // a rate is quoted as "PKR 278.50"
+    });
+    if (fits.length || !same.length) found.push({ text: raw, kind: "number", ok: fits.length > 0, matches: fits.map((n) => n.key) });
+    else {
+      // The figure is in the records, but not as this: say what was written, mark and all.
+      const from = before ? m.index! - before[0].length : m.index!;
+      const to = end + (scale ?? percent ?? after ?? [""])[0].length;
+      const money = same.find((n) => n.type === "money");
+      found.push({ text: rendered.slice(from, to).trim(), kind: "number", ok: false, matches: [], why: mark && !scale && !percent && money ? `the records have this in ${money.currency}` : "the records have this figure, but not written like this" });
+    }
   }
 
   const failures = found.filter((f) => !f.ok);

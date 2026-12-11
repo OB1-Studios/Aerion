@@ -238,7 +238,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
                 <form action={setAiReading.bind(null, slug)} className="mt-3 flex items-center gap-3">
                   <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="enabled" defaultChecked={ws.aiReadingEnabled} className="accent-[var(--accent)]" />
-                    Read documents with the AI model
+                    Use the AI model to read documents, reword emails and explain problems
                   </label>
                   <SubmitButton variant="secondary" pendingText="Saving…">
                     Save

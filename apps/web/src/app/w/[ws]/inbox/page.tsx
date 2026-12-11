@@ -158,7 +158,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             ) : x.numbersCheck?.ok ? (
               <span className="basis-full font-semibold text-success">
                 ✓ {x.numbersCheck.found.length} {x.numbersCheck.found.length === 1 ? "number" : "numbers"} checked against the records
-                {x.model === "person" ? " · edited by a person" : ""}
+                {x.model === "person" ? " · edited by a person" : x.model && x.model !== "template" ? " · worded by Gemini" : ""}
               </span>
             ) : x.model === "person" ? (
               <span className="basis-full font-semibold text-success">Edited by a person</span>

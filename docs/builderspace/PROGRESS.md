@@ -17,7 +17,7 @@ This repository is **public**. The research reports in `docs/builderspace/resear
 | --- | --- | --- |
 | 1 | Gemini reads photos, screenshots and scanned PDFs | built and tested against a stand-in Gemini; needs a real key to try |
 | 2 | Simpler screens: six sidebar sections, tabs, a More page; no Vultr in the app | done |
-| 3 | "Gemini writes, code checks": a wrong number is blocked live | not started |
+| 3 | "Gemini writes, code checks": a wrong number is blocked live | built and tested against a stand-in Gemini; needs a real key to try |
 
 Not tonight: Google sign-in and Gmail, live agent feed, Firestore, Kaggle training.
 
@@ -53,12 +53,22 @@ Owner's rule: **hide, don't remove**. Everyday things stay up front; every other
 - Fixed: overdue reminders told clients the number of business days ("8 days past its due date") when 12 had passed. Emails now give plain days; the reminder schedule still counts business days.
 - Checked by crawling both demo workspaces: every page is within 3 clicks and nothing is broken.
 
+### Checkpoint 4: Gemini writes, code checks (2026-12-11)
+
+- **Reword an email** (any waiting email -> "Reword it with Gemini"): Warmer, Firmer, Shorter, or say what to change. The model gets the text with every amount, date, name and bank detail replaced by a placeholder; code fills them in and checks every figure. Nothing changes until a person presses "Use this version", and they still approve the send. A refused version shows in red and goes in the audit history.
+- **Explain a problem** (any flag -> "Explain it simply", or in Urdu): same writer, same check. If it fails, the explanation isn't shown.
+- The numbers check (`packages/core/src/evidence.ts`) had holes, now closed: it accepted the right figure in the wrong currency (EUR 750 for USD 750), "750k" for 750, amounts in words, and Urdu digits. It also refuses links and email addresses the model adds.
+- Code: `packages/engine/src/rewrite.ts`, `packages/ai/src/write.ts`, `drafts/[id]/rewrite.tsx`, `flags/[id]/explain.tsx`, `components/numbers.tsx`. Limit: 100 writing calls per workspace per day.
+- The check can't catch a right figure used in the wrong place (the invoice total called "the balance"), a deadline without a number ("by Friday"), or a wrong claim with no figure in it. That's why a person still approves.
+
+**On stage:** Home -> the "USD 750.00 short" email -> Review -> type "Say they still owe us USD 900.00" -> Reword -> blocked in red. Then Warmer -> green -> Use this version.
+
 ## Next step
 
 1. The owner puts a key in `.env` as `GEMINI_API_KEY=` (https://aistudio.google.com/apikey).
 2. `pnpm --filter @ebo/ai models`, then `pnpm --filter @ebo/ai try <photo.jpg>`.
 3. The SDK calls the `v1` API by default. If Google rejects a setting, try `GOOGLE_GENAI_API_VERSION=v1beta`.
-4. Then item 3 of the plan. It also needs no key to build.
+4. Rehearse the stage steps above on the real model. If it declines to write the wrong figure (it may, being well behaved), type it by hand instead: Edit -> change 750.00 to 900.00 -> Save and check. That is held the same way, and needs no Gemini.
 
 ## Not verified yet
 

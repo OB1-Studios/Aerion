@@ -1,17 +1,19 @@
 "use server";
 
-import { FIELDS, normalizeExtraction } from "@ebo/ai";
+import { FIELDS, normalizeExtraction, writerFromEnv } from "@ebo/ai";
 import { addDays, dateInZone, weekday } from "@ebo/core";
 import { document, draftAction, flag, getDb, receivingAccount, storageFromEnv, task, workspace, type DocumentKind } from "@ebo/db";
 import { resetDemoWorkspace } from "@ebo/db/seed";
-import { addUpload, advanceDemoClock, approveAndSend, audit, editDraft, rejectDraft as reject, sampleCreditAdvice, UPLOAD_MAX_FILES, validateCredit } from "@ebo/engine";
+import { addUpload, advanceDemoClock, approveAndSend, audit, editDraft, explainFlag, proposeRewrite, rejectDraft as reject, sampleCreditAdvice, UPLOAD_MAX_FILES, validateCredit } from "@ebo/engine";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { engineDeps, startRun } from "@/lib/engine";
 import type { FormState } from "@/lib/forms";
+import type { WriteState } from "@/lib/writing";
 import { humanProblem, REVIEW_KINDS, type ReviewState } from "@/lib/review";
 import { actor } from "@/lib/actor";
+import { requireWorkspace } from "@/lib/session";
 
 
 const refresh = (slug: string) => revalidatePath(`/w/${slug}`, "layout");
@@ -115,6 +117,36 @@ export async function editDraftAction(slug: string, draftId: string, _prev: Form
   if (!r.ok) return { problems: r.problems, values };
   refresh(slug);
   redirect(`/w/${slug}/drafts/${d.id}?edited=${!r.changed ? "same" : r.check.ok ? "ok" : "held"}`);
+}
+
+/** Gemini rewords an email. Nothing is saved: the page shows the result, checked, for a person to use or not. */
+export async function rewriteDraftAction(slug: string, draftId: string, _prev: WriteState, form: FormData): Promise<WriteState> {
+  const { user, ws } = await actor(slug);
+  const d = await draftIn(ws.id, draftId);
+  if (!d) notFound();
+  const custom = String(form.get("custom") ?? "");
+  const writer = ws.aiReadingEnabled ? writerFromEnv() : null;
+  if (!writer) return { asked: custom, result: { ok: false, problem: "AI is switched off for this workspace." } };
+  return { asked: custom, result: await proposeRewrite(getDb(), writer, d.id, user.id, String(form.get("preset") ?? "") || custom) };
+}
+
+/** A person takes Gemini's version. It's checked again here, like any edit. */
+export async function acceptRewriteAction(slug: string, draftId: string, form: FormData) {
+  const { user, ws } = await actor(slug);
+  const d = await draftIn(ws.id, draftId);
+  if (!d) notFound();
+  const r = await editDraft(getDb(), d.id, user.id, { subject: String(form.get("subject") ?? ""), body: String(form.get("body") ?? "") }, writerFromEnv()?.model);
+  refresh(slug);
+  redirect(`/w/${slug}/drafts/${d.id}?${r.ok ? `edited=${!r.changed ? "same" : r.check.ok ? "gemini" : "held"}` : `error=${encodeURIComponent(r.problems.join(" "))}`}`);
+}
+
+/** Gemini puts a flag in plain words, in English or Urdu. Numbers are filled in and checked by code. */
+export async function explainFlagAction(slug: string, flagId: string, _prev: WriteState, form: FormData): Promise<WriteState> {
+  const { ws } = await requireWorkspace(slug);
+  const writer = ws.aiReadingEnabled ? writerFromEnv() : null;
+  const asked = form.get("language") === "ur" ? "ur" : "en";
+  if (!writer) return { asked, result: { ok: false, problem: "AI is switched off for this workspace." } };
+  return { asked, result: await explainFlag(getDb(), writer, ws.id, flagId, asked) };
 }
 
 export async function rejectDraft(slug: string, draftId: string, form: FormData) {

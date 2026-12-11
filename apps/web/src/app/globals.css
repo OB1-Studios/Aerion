@@ -192,3 +192,9 @@ table,
     @apply text-[11px] font-bold uppercase tracking-[0.1em] text-muted;
   }
 }
+
+/* Urdu: one font for the whole run, so the letters join. */
+:lang(ur) {
+  font-family: "Noto Nastaliq Urdu", "Noto Naskh Arabic", "Urdu Typesetting", "Geeza Pro", "Segoe UI", Tahoma, Arial, sans-serif;
+  letter-spacing: 0;
+}
