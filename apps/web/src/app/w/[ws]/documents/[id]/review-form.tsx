@@ -20,8 +20,9 @@ export function ReviewForm({ action, fields }: { action: (prev: ReviewState, for
   const read = fields.filter((f) => f.value || f.doubtful);
   const shown = read.length ? read : fields;
   const rest = read.length ? fields.filter((f) => !read.includes(f)) : [];
+  // A long value (an IBAN, a name) gets its own line: it has to be read in full to be checked.
   const row = (f: ReviewField) => (
-    <label key={f.name} className="grid min-w-0 grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
+    <label key={f.name} className={`grid min-w-0 items-center text-sm ${f.value.length > 16 ? "gap-1" : "grid-cols-[8.5rem_minmax(0,1fr)] gap-2"}`}>
       <span className="text-muted">
         {f.label}
         {f.doubtful ? <span className="block text-xs text-warning">check this</span> : null}
