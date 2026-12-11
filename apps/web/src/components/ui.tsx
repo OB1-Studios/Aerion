@@ -150,7 +150,7 @@ export function Stat({ label, value, hint, tone, href, icon, spark }: { label: s
   const body = (
     <>
       {icon ? (
-        <span className={cx("grid size-11 shrink-0 place-items-center rounded-full", t ? t.chip : "bg-accent-soft text-accent")}>
+        <span className={cx("hidden size-11 shrink-0 place-items-center rounded-full @min-[12rem]:grid", t ? t.chip : "bg-accent-soft text-accent")}>
           <Icon name={icon} className="size-[22px]" strokeWidth={1.8} />
         </span>
       ) : null}

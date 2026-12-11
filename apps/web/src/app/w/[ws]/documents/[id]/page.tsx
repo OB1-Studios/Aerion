@@ -57,7 +57,7 @@ const KIND_TABS: Array<{ kind: DocumentKind; label: string }> = [
   { kind: "eprc", label: "ePRC" },
 ];
 
-export default async function DocumentPage({ params, searchParams }: { params: Promise<{ ws: string; id: string }>; searchParams: Promise<{ as?: string; confirmed?: string; run?: string }> }) {
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ ws: string; id: string }>; searchParams: Promise<{ as?: string; confirmed?: string; run?: string; added?: string; dup?: string }> }) {
   const { ws: slug, id } = await params;
   const q = await searchParams;
   const { ws, role } = await requireWorkspace(slug);
@@ -125,6 +125,8 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </>
         }
       />
+      {q.dup ? <Notice tone="violet">This file was already here, so it wasn&apos;t added twice.</Notice> : null}
+      {q.added && d.parseStatus === "pending" ? <Notice tone="violet">{q.run ? "Added. Aerion is reading it now; this page updates by itself." : "Added. The next run reads it."}</Notice> : null}
       {q.confirmed ? (
         <Notice tone="violet">
           Confirmed. {running ? "The agent is applying it now; this page updates when it's done. " : ""}

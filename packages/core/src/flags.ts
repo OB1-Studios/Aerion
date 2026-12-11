@@ -258,6 +258,8 @@ export function evaluateFlags(s: FlagSnapshot): FlagCandidate[] {
         "invoice.issued_on": ev.date(inv.issuedOn),
         "invoice.due_on": ev.date(inv.dueOn),
         "days.overdue": ev.int(days),
+        // What a client is told: plain days since the due date. Business days only time the reminders.
+        "days.overdue_calendar": ev.int(daysBetween(inv.dueOn, s.today)),
         "reminder.stage": ev.int(stage),
         "reminder.last_sent_stage": ev.int(lastSent),
       },

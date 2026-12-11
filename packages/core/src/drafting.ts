@@ -165,7 +165,7 @@ export function planDrafts(flags: FlagCandidate[], ctx: DraftContext): DraftPlan
           "invoice.balance": ev.money(inv.balance, inv.currency),
           "invoice.issued_on": ev.date(inv.issuedOn),
           "invoice.due_on": ev.date(inv.dueOn),
-          days_overdue: e["days.overdue"]!,
+          days_overdue: (e["days.overdue_calendar"] ?? e["days.overdue"])!,
           ...(hint ? { "route_hint.name": ev.text(hint.name), "route_hint.instructions": ev.text(hint.instructions) } : {}),
         };
         if (key === "T3") {

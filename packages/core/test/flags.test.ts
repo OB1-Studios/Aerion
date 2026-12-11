@@ -35,6 +35,7 @@ describe("the Monday run's flags (data spec section 9, expected summary)", () =>
   it("overdue: INV-2026-024 is 8 business days late, so reminder 2 is due", () => {
     const f = byKind(mondaySnapshot()).overdue!;
     expect(f.evidence["days.overdue"]).toEqual({ type: "int", value: 8 });
+    expect(f.evidence["days.overdue_calendar"]).toEqual({ type: "int", value: 12 });
     expect(f.evidence["reminder.stage"]).toEqual({ type: "int", value: 2 });
     expect(f.evidence["reminder.last_sent_stage"]).toEqual({ type: "int", value: 1 });
     expect(f.summary).toBe("INV-2026-024 (Thames Ledger Ltd) is 8 business days overdue; reminder 2 is due (reminder 1 was sent).");

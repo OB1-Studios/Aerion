@@ -1,6 +1,6 @@
-import { addDays, dateInZone, daysBetween, formatMoney, type Grouping } from "@ebo/core";
+import { addDays, dateInZone, daysBetween, dec, eprcStatus, formatMoney, type Grouping } from "@ebo/core";
 import { demoInboxItem, document, draftAction, flag, getDb, message, receivingAccount, run, task, transaction } from "@ebo/db";
-import { dashboard, isMoneyIn, loadAgenda, loadBooks, loadContext, monthlyFlows, receivedBetween, type AgendaItem } from "@ebo/engine";
+import { dashboard, isMoneyIn, loadAgenda, loadBooks, loadContext, monthlyFlows, receivedBetween, taxYearCredits, type AgendaItem } from "@ebo/engine";
 import { and, asc, count, desc, eq, gt, inArray, isNull, lte, min } from "drizzle-orm";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -8,6 +8,7 @@ import { Curves } from "@/components/brand";
 import { ChartTable, GroupedColumns, type GroupedColumn } from "@/components/charts";
 import { Icon, type IconName } from "@/components/icons";
 import { MoreMenu } from "@/components/more-menu";
+import { QuickUpload } from "@/components/quick-upload";
 import { RunPoller } from "@/components/run-poller";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, CardLink, cx, Empty, Notice, Stat, Status, type Tone } from "@/components/ui";
@@ -15,7 +16,7 @@ import { clock, money, shortDay, templateName } from "@/lib/format";
 import { flagKindLabel } from "@/lib/labels";
 import { compact, rupees, valueAxis } from "@/lib/scale";
 import { canAct, requireWorkspace } from "@/lib/session";
-import { approveAll, approveDraft, completeTask, rejectDraft, runNow } from "../actions";
+import { approveAll, approveDraft, completeTask, rejectDraft, runNow, uploadDocuments } from "../actions";
 
 export const metadata = { title: "Dashboard" };
 
@@ -103,6 +104,12 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const last30 = receivedBetween(books, w, addDays(w.today, -29), w.today);
   const prev30 = receivedBetween(books, w, addDays(w.today, -59), addDays(w.today, -30));
   const change = Number(prev30.pkr) > 0 ? ((Number(last30.pkr) - Number(prev30.pkr)) / Number(prev30.pkr)) * 100 : null;
+
+  // Proof that this tax year's bank credits count as export income: the bank's ePRC on each.
+  const yearCredits = new Set(taxYearCredits(books, w).map(({ t }) => t.id));
+  const proofs = books.compliance.filter((c) => c.kind === "eprc" && yearCredits.has(c.transactionId));
+  const proven = proofs.filter((c) => eprcStatus(c, w.rules) === "on_file").length;
+  const unproven = proofs.length - proven;
 
   const lastRun = runs[0];
   const flagById = new Map(flags.map((f) => [f.id, f]));
@@ -386,6 +393,20 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       href: `${base}/payments`,
       cta: "See the payments",
     });
+  const pseb = dec(d.proceeds.totalPkr)
+    .times(dec(w.rules["tax.rate.default_final"]).minus(w.rules["tax.rate.pseb_final"]))
+    .div(100);
+  if (ws.kind === "freelancer" && !ws.psebRegNo && pseb.gt(0))
+    insights.push({
+      key: "pseb",
+      text: (
+        <>
+          Registering with the Pakistan Software Export Board (PSEB) could save you about <b className="font-semibold text-white">{headline(pseb.toFixed(2), g)}</b> in tax this year. An estimate, to check with a tax adviser.
+        </>
+      ),
+      href: `${base}/export`,
+      cta: "See the working",
+    });
   if (!insights.length) insights.push({ key: "calm", text: <>Nothing is overdue, and nothing unusual stands out in the records.</>, href: `${base}/dashboard`, cta: "Financial overview" });
 
   return (
@@ -401,7 +422,8 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         </Notice>
       ) : null}
 
-      <div className="mb-7 border-l-2 border-terracotta/80 pl-4 sm:pl-5">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 max-w-3xl border-l-2 border-terracotta/80 pl-4 sm:pl-5">
         <div className="eyebrow mb-1.5">{fullDate}</div>
         <h1 className="font-display text-[34px] leading-[1.1] text-ink sm:text-[42px]">{greeting}</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
@@ -422,6 +444,8 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             </>
           ) : null}
         </p>
+        </div>
+        {acts ? <QuickUpload action={uploadDocuments.bind(null, slug)} /> : null}
       </div>
 
       {flash ? <Notice tone="green">Sent: {flash}.{ws.isDemo ? " Recorded in the demo mailbox (nothing leaves the demo)." : ""}</Notice> : null}
@@ -451,40 +475,33 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         </section>
       ) : null}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat
           icon="trend"
           tone="brand"
           label="Owed to you"
           value={d.owed.open ? headline(d.owed.totalPkr, g) : "Nothing"}
           href={`${base}/invoices`}
-          hint={d.owed.open ? `${d.owed.open} open invoice${d.owed.open === 1 ? "" : "s"}, at today's reference rates` : "No open invoices"}
-        />
-        <Stat
-          icon="card"
-          tone="gold"
-          label="Received, last 30 days"
-          value={headline(last30.pkr, g)}
-          href={`${base}/payments`}
           hint={
-            change == null ? (
-              `${last30.payments} payment${last30.payments === 1 ? "" : "s"}`
+            d.owed.overdue ? (
+              <>
+                <b className="font-semibold text-danger">{headline(d.owed.overduePkr, g)} overdue</b>, from {d.owed.overdue} of {d.owed.open} open invoice{d.owed.open === 1 ? "" : "s"}
+              </>
+            ) : d.owed.open ? (
+              `${d.owed.open} open invoice${d.owed.open === 1 ? "" : "s"}, none overdue`
             ) : (
-              <span>
-                <Icon name={change >= 0 ? "arrowUp" : "arrowDown"} className={cx("mr-0.5 inline size-3.5 align-[-2px]", change >= 0 ? "text-success" : "text-danger")} strokeWidth={2.2} />
-                <b className={cx("font-semibold", change >= 0 ? "text-success" : "text-danger")}>{Math.abs(change).toFixed(0)}%</b> vs the 30 days before
-              </span>
+              "No open invoices"
             )
           }
-          spark={{ values: flows.map((f) => Number(f.receivedPkr)), label: `Received by month, ${flows[0]?.label} to ${flows.at(-1)?.label}` }}
         />
+        <Stat icon="card" tone="gold" label={`Banked since ${shortDay(d.year.start)}`} value={headline(d.proceeds.totalPkr, g)} href={`${base}/export`} hint="Export income this tax year" />
         <Stat
-          icon="alert"
-          tone={d.owed.overdue ? "bad" : "good"}
-          label="Overdue"
-          value={d.owed.overdue ? headline(d.owed.overduePkr, g) : "None"}
-          href={`${base}/invoices?show=overdue`}
-          hint={d.owed.overdue ? `${d.owed.overdue} invoice${d.owed.overdue === 1 ? "" : "s"}, oldest ${d.owed.mostOverdue[0]?.daysLate ?? 0} days late` : "Every open invoice is within terms"}
+          icon="shield"
+          tone={unproven ? "warn" : "good"}
+          label="Proof of export income"
+          value={proofs.length ? `${proven} of ${proofs.length}` : "None yet"}
+          href={`${base}/export#credits`}
+          hint={!proofs.length ? "Payments will show here with their bank certificates" : unproven ? `${unproven} payment${unproven === 1 ? " still needs its" : "s still need their"} bank certificate (ePRC)` : "Every payment has its bank certificate (ePRC)"}
         />
         <Stat
           icon="checkCircle"
@@ -496,7 +513,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
         />
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="mb-6 grid grid-cols-1 gap-6 items-start xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card
           id="actions"
           icon="bolt"
@@ -557,6 +574,131 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
           </div>
         </Card>
 
+        <div className="flex min-w-0 flex-col gap-6">
+        <section className="relative flex flex-col overflow-hidden rounded-xl bg-[linear-gradient(160deg,var(--sidebar),var(--sidebar-deep))] p-5 text-sidebar-ink shadow-card">
+          <Curves className="h-36 opacity-[0.09]" />
+          <div className="relative flex items-center gap-2.5">
+            <Icon name="sparkle" className="size-[22px] text-gold" strokeWidth={1.8} />
+            <h2 className="font-display text-[19px] text-white">{insights.length > 1 ? "Insights" : "Insight"}</h2>
+          </div>
+          <ul className="relative mt-3 space-y-4">
+            {insights.map((x, i) => (
+              <li key={x.key} className={cx(i > 0 && "border-t border-white/10 pt-4")}>
+                <p className="text-[15px] leading-relaxed text-sidebar-ink">{x.text}</p>
+                {/* A lighter gold than the token, so the link keeps its contrast on the green. */}
+                <Link href={x.href} className="mt-1.5 inline-flex items-center gap-1 rounded text-sm font-semibold text-[#e2c690] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
+                  {x.cta} <Icon name="arrowRight" className="size-4" strokeWidth={2} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="relative mt-4 text-xs text-sidebar-muted">Worked out by Aerion from your records, not guessed by a model.</p>
+          <div className="relative mt-auto pt-5">
+            <Link href={`${base}/ask`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gold/70 px-3.5 text-sm font-semibold text-[#e2c690] hover:bg-gold/10 focus-visible:outline-2 focus-visible:outline-gold">
+              Ask your books <Icon name="arrowRight" className="size-4" strokeWidth={2} />
+            </Link>
+          </div>
+        </section>
+        <Card icon="calendar" title="Upcoming deadlines" sub="What falls due next, from the records" pad={false}>
+          {coming.length ? (
+            <ul className="px-5 py-2">
+              {coming.slice(0, 6).map((i) => {
+                const date = new Date(`${i.date}T00:00:00Z`);
+                return (
+                  <li key={i.key}>
+                    <Link href={agendaHref(base, i)} className="group flex items-center gap-3 rounded-md py-2.5">
+                      <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-ink">
+                        {date.getUTCDate()} {date.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-ink group-hover:text-accent">{i.title}</span>
+                        <span className="block truncate text-xs text-muted">
+                          {i.amount ? `${formatMoney(i.amount.value, i.amount.currency, { grouping: g })} · ` : ""}
+                          {i.detail}
+                        </span>
+                      </span>
+                      <Badge tone={i.inDays < 0 ? "red" : i.inDays <= 3 ? "amber" : "blue"}>{inDays(i.inDays)}</Badge>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <div className="p-5 text-sm text-muted">Nothing falls due in the next two weeks.</div>
+          )}
+        </Card>
+
+        </div>
+      </div>
+
+      {pendingSend.length ? (
+        <Card title="Going out on their own" sub="Autopilot sends these at the time shown unless someone cancels." pad={false} icon="clock" className="mb-6">
+          <ul className="divide-y divide-line">
+            {pendingSend.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                <div className="min-w-0 flex-1 basis-64">
+                  <Link href={`${base}/drafts/${x.id}`} className="font-semibold text-ink hover:text-accent">
+                    {x.subject}
+                  </Link>
+                  <div className="text-xs text-muted">
+                    {x.status === "approved" ? "Sends with the next run" : `Sends at ${clock(x.scheduledFor, ws.timezone)} unless cancelled`} · {templateName(x.template)}
+                  </div>
+                </div>
+                {acts && x.status === "scheduled" ? (
+                  <div className="flex gap-2">
+                    <form action={rejectDraft.bind(null, slug, x.id)}>
+                      <input type="hidden" name="reason" value="Cancelled before sending" />
+                      <SubmitButton variant="danger" pendingText="Cancelling…" className="h-8 px-3">
+                        Cancel
+                      </SubmitButton>
+                    </form>
+                    <form action={approveDraft.bind(null, slug, x.id)}>
+                      <SubmitButton pendingText="Sending…" className="h-8 px-3">
+                        Send now
+                      </SubmitButton>
+                    </form>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+
+      <details className="group mb-6">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg px-1 py-2 text-sm font-semibold text-accent focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+          <Icon name="chevronRight" className="size-4 transition-transform group-open:rotate-90" strokeWidth={2} /> Charts and recent activity
+        </summary>
+        <div className="mt-3 mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Stat
+          icon="card"
+          tone="gold"
+          label="Received, last 30 days"
+          value={headline(last30.pkr, g)}
+          href={`${base}/payments`}
+          hint={
+            change == null ? (
+              `${last30.payments} payment${last30.payments === 1 ? "" : "s"}`
+            ) : (
+              <span>
+                <Icon name={change >= 0 ? "arrowUp" : "arrowDown"} className={cx("mr-0.5 inline size-3.5 align-[-2px]", change >= 0 ? "text-success" : "text-danger")} strokeWidth={2.2} />
+                <b className={cx("font-semibold", change >= 0 ? "text-success" : "text-danger")}>{Math.abs(change).toFixed(0)}%</b> vs the 30 days before
+              </span>
+            )
+          }
+          spark={{ values: flows.map((f) => Number(f.receivedPkr)), label: `Received by month, ${flows[0]?.label} to ${flows.at(-1)?.label}` }}
+        />
+        <Stat
+          icon="alert"
+          tone={d.owed.overdue ? "bad" : "good"}
+          label="Overdue"
+          value={d.owed.overdue ? headline(d.owed.overduePkr, g) : "None"}
+          href={`${base}/invoices?show=overdue`}
+          hint={d.owed.overdue ? `${d.owed.overdue} invoice${d.owed.overdue === 1 ? "" : "s"}, oldest ${d.owed.mostOverdue[0]?.daysLate ?? 0} days late` : "Every open invoice is within terms"}
+        />
+        </div>
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Card
           icon="pie"
           title="Financial overview"
@@ -607,43 +749,6 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             <Empty>No invoices or payments in the last six months yet.</Empty>
           )}
         </Card>
-      </div>
-
-      {pendingSend.length ? (
-        <Card title="Going out on their own" sub="Autopilot sends these at the time shown unless someone cancels." pad={false} icon="clock" className="mb-6">
-          <ul className="divide-y divide-line">
-            {pendingSend.map((x) => (
-              <li key={x.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                <div className="min-w-0 flex-1 basis-64">
-                  <Link href={`${base}/drafts/${x.id}`} className="font-semibold text-ink hover:text-accent">
-                    {x.subject}
-                  </Link>
-                  <div className="text-xs text-muted">
-                    {x.status === "approved" ? "Sends with the next run" : `Sends at ${clock(x.scheduledFor, ws.timezone)} unless cancelled`} · {templateName(x.template)}
-                  </div>
-                </div>
-                {acts && x.status === "scheduled" ? (
-                  <div className="flex gap-2">
-                    <form action={rejectDraft.bind(null, slug, x.id)}>
-                      <input type="hidden" name="reason" value="Cancelled before sending" />
-                      <SubmitButton variant="danger" pendingText="Cancelling…" className="h-8 px-3">
-                        Cancel
-                      </SubmitButton>
-                    </form>
-                    <form action={approveDraft.bind(null, slug, x.id)}>
-                      <SubmitButton pendingText="Sending…" className="h-8 px-3">
-                        Send now
-                      </SubmitButton>
-                    </form>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
         <Card icon="history" title="Recent activity" sub="From the records, newest first" pad={false} actions={<CardLink href={`${base}/audit`}>Audit history</CardLink>}>
           {activity.length ? (
             <ol className="px-5 py-2">
@@ -669,60 +774,8 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
           )}
         </Card>
 
-        <Card icon="calendar" title="Upcoming deadlines" sub="What falls due next, from the records" pad={false}>
-          {coming.length ? (
-            <ul className="px-5 py-2">
-              {coming.slice(0, 6).map((i) => {
-                const date = new Date(`${i.date}T00:00:00Z`);
-                return (
-                  <li key={i.key}>
-                    <Link href={agendaHref(base, i)} className="group flex items-center gap-3 rounded-md py-2.5">
-                      <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-ink">
-                        {date.getUTCDate()} {date.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-ink group-hover:text-accent">{i.title}</span>
-                        <span className="block truncate text-xs text-muted">
-                          {i.amount ? `${formatMoney(i.amount.value, i.amount.currency, { grouping: g })} · ` : ""}
-                          {i.detail}
-                        </span>
-                      </span>
-                      <Badge tone={i.inDays < 0 ? "red" : i.inDays <= 3 ? "amber" : "blue"}>{inDays(i.inDays)}</Badge>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <div className="p-5 text-sm text-muted">Nothing falls due in the next two weeks.</div>
-          )}
-        </Card>
-
-        <section className="relative flex flex-col overflow-hidden rounded-xl bg-[linear-gradient(160deg,var(--sidebar),var(--sidebar-deep))] p-5 text-sidebar-ink shadow-card lg:col-span-2 xl:col-span-1">
-          <Curves className="h-36 opacity-[0.09]" />
-          <div className="relative flex items-center gap-2.5">
-            <Icon name="sparkle" className="size-[22px] text-gold" strokeWidth={1.8} />
-            <h2 className="font-display text-[19px] text-white">{insights.length > 1 ? "Insights" : "Insight"}</h2>
-          </div>
-          <ul className="relative mt-3 space-y-4">
-            {insights.map((x, i) => (
-              <li key={x.key} className={cx(i > 0 && "border-t border-white/10 pt-4")}>
-                <p className="text-[15px] leading-relaxed text-sidebar-ink">{x.text}</p>
-                {/* A lighter gold than the token, so the link keeps its contrast on the green. */}
-                <Link href={x.href} className="mt-1.5 inline-flex items-center gap-1 rounded text-sm font-semibold text-[#e2c690] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
-                  {x.cta} <Icon name="arrowRight" className="size-4" strokeWidth={2} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="relative mt-4 text-xs text-sidebar-muted">Worked out by Aerion from your records, not guessed by a model.</p>
-          <div className="relative mt-auto pt-5">
-            <Link href={`${base}/ask`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gold/70 px-3.5 text-sm font-semibold text-[#e2c690] hover:bg-gold/10 focus-visible:outline-2 focus-visible:outline-gold">
-              Ask your books <Icon name="arrowRight" className="size-4" strokeWidth={2} />
-            </Link>
-          </div>
-        </section>
-      </div>
+        </div>
+      </details>
 
       {lastRun ? (
         <p className="mt-6 flex flex-wrap items-center gap-2 text-xs text-muted">

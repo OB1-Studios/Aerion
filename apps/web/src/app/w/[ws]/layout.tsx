@@ -5,11 +5,12 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Curves, Logo, LogoStacked } from "@/components/brand";
 import { Icon } from "@/components/icons";
-import { MobileNav, WorkspaceNav, type NavGroup } from "@/components/nav";
+import { MobileNav, SectionTabs, WorkspaceNav, type NavGroup, type NavItem } from "@/components/nav";
 import { Bell, SearchBox, ThemeToggle } from "@/components/shell";
 import { SubmitButton } from "@/components/submit-button";
 import { clock, ROLE_LABEL } from "@/lib/format";
 import { canAct, myWorkspaces, requireWorkspace } from "@/lib/session";
+import { SECTIONS, tabsFor, toolHref, toolsFor, type Counts, type Tool } from "@/lib/tools";
 import { signOut } from "../../actions";
 import { nextHour, nextWeek, resetDemo, runNow } from "./actions";
 
@@ -40,56 +41,19 @@ export default async function WorkspaceLayout({ children, params }: { children: 
   );
   const base = `/w/${slug}`;
   const setupLeft = !ws.isDemo ? Number(!accounts) + Number(!clients) : 0;
-  // Grouped by the work (the brief's information architecture, on the routes that exist): today,
-  // money in and out, records, oversight, the automation, administration. Notifications live on the bell.
+  // Six links, each a section; a section's own pages are tabs at the top, and More lists every tool.
+  const counts: Counts = { needsYou: drafts + tasks + review + unmatched, flags, unmatched, review, setupLeft, unread };
+  const scope = { kind: ws.kind, esfca: esfcas > 0 };
+  const nav = (t: Tool): NavItem => ({ href: toolHref(base, t), label: t.label, icon: t.icon, count: t.count ? counts[t.count] : undefined, match: [t.path, ...(t.also ?? [])].map((x) => base + x) });
   const groups: NavGroup[] = [
     {
-      items: [
-        { href: `${base}/inbox`, label: "Dashboard", icon: "home", count: drafts + tasks + review + unmatched, urgent: true },
-        { href: `${base}/dashboard`, label: "Financial overview", icon: "chart" },
-      ],
-    },
-    {
-      label: "Money in & out",
-      items: [
-        { href: `${base}/invoices`, label: "Invoices & receivables", icon: "invoice" },
-        { href: `${base}/payments`, label: "Payments & matching", icon: "card", count: unmatched },
-        ...(esfcas ? [{ href: `${base}/accounts/esfca`, label: "ESFCA account", icon: "bank" as const }] : []),
-      ],
-    },
-    {
-      label: "Records",
-      items: [
-        { href: `${base}/documents`, label: "Documents", icon: "folder", count: review },
-        { href: `${base}/clients`, label: "Clients", icon: "users" },
-      ],
-    },
-    {
-      label: "Oversight",
-      items: [
-        { href: `${base}/flags`, label: "Compliance flags", icon: "shield", count: flags },
-        // Month-end close is for offices; a freelancer can still open it from the address.
-        ...(ws.kind === "freelancer" ? [] : [{ href: `${base}/close`, label: "Month-end close", icon: "calendarCheck" as const }]),
-        { href: `${base}/export`, label: "Tax-year file", icon: "briefcase" },
-        { href: `${base}/audit`, label: "Audit history", icon: "history" },
-      ],
-    },
-    {
-      label: "Intelligence & automation",
-      items: [
-        { href: `${base}/ask`, label: "Ask your books", icon: "sparkle" },
-        { href: `${base}/runs`, label: "Run history", icon: "run" },
-        { href: `${base}/rules`, label: "Rules library", icon: "sliders" },
-      ],
-    },
-    {
-      label: "Administration",
-      items: [
-        { href: `${base}/setup`, label: "Setup", icon: "checklist", count: setupLeft, urgent: setupLeft > 0 },
-        { href: `${base}/settings`, label: "Settings & users", icon: "gear" },
-      ],
+      items: SECTIONS.map((sec): NavItem => {
+        const tools = toolsFor(scope).filter((t) => t.section === sec.key);
+        return { href: sec.key === "more" ? `${base}/more` : toolHref(base, tools[0]!), label: sec.label, icon: sec.icon, count: sec.count ? counts[sec.count] : undefined, urgent: sec.urgent, match: tools.flatMap((t) => nav(t).match!) };
+      }),
     },
   ];
+  const tabs = SECTIONS.map((sec) => tabsFor(scope).filter((t) => t.section === sec.key).map(nav));
   const acts = canAct(role);
   // Real workspaces start empty: point at the next thing to set up.
   const hint = ws.isDemo
@@ -228,8 +192,11 @@ export default async function WorkspaceLayout({ children, params }: { children: 
       ) : null}
 
       <div className="mx-auto max-w-[92rem] px-4 sm:px-6 lg:px-10">
-        <div className="flex items-center justify-end gap-2 pb-1 pt-4 lg:pt-6">
-          <div className="w-full sm:max-w-[26rem]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-1 pt-4 lg:pt-6">
+          <div className="order-last w-full min-w-0 lg:order-none lg:w-auto">
+            <SectionTabs sections={tabs} />
+          </div>
+          <div className="w-full sm:max-w-[26rem] lg:ml-auto lg:w-[17rem] xl:w-[22rem]">
             <Suspense fallback={<div className="h-11 rounded-full border border-line bg-panel" />}>
               <SearchBox base={base} />
             </Suspense>

@@ -12,6 +12,8 @@ export interface NavItem {
   count?: number;
   /** A count that needs someone soon is shown in gold, the rest quietly. */
   urgent?: boolean;
+  /** Every address the link stands for, when it's more than its own. */
+  match?: string[];
 }
 
 export interface NavGroup {
@@ -19,7 +21,32 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-const isActive = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
+const isActive = (path: string, it: Pick<NavItem, "href" | "match">) => (it.match ?? [it.href]).some((h) => path === h || path.startsWith(`${h}/`));
+
+/** The pages of the current section, across the top: one click apart. Nothing for a section of one. */
+export function SectionTabs({ sections }: { sections: NavItem[][] }) {
+  const path = usePathname();
+  const items = sections.find((s) => s.some((it) => isActive(path, it)));
+  if (!items || items.length < 2) return null;
+  return (
+    <nav aria-label="In this section" className="-mx-1 flex max-w-full gap-0.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {items.map((it) => {
+        const active = isActive(path, it);
+        return (
+          <Link
+            key={it.href}
+            href={it.href}
+            aria-current={active ? "page" : undefined}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${active ? "bg-accent-soft font-semibold text-accent" : "text-muted hover:bg-sunken hover:text-ink"}`}
+          >
+            {it.label}
+            {it.count ? <span className="text-xs tabular-nums opacity-80">{it.count}</span> : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 /** The sidebar's links, on dark green: the current page is the gold one. */
 function Links({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
@@ -29,16 +56,16 @@ function Links({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => 
       {groups.map((g, gi) => (
         <div key={g.label ?? gi}>
           {g.label ? <div className="mb-1 px-3 text-[10.5px] font-bold uppercase tracking-[0.14em] text-sidebar-muted/80">{g.label}</div> : null}
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {g.items.map((it) => {
-              const active = isActive(path, it.href);
+              const active = isActive(path, it);
               return (
                 <li key={it.href}>
                   <Link
                     href={it.href}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
-                    className={`group flex items-center gap-3 rounded-lg px-3 py-1.5 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
+                    className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
                       active ? "bg-[linear-gradient(100deg,#dcbd80,#c69c58)] font-bold text-[#1c2823] shadow-[0_2px_10px_rgb(0_0_0/0.18)]" : "font-medium text-sidebar-ink/85 hover:bg-white/[0.07] hover:text-white"
                     }`}
                   >

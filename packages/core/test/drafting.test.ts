@@ -100,7 +100,7 @@ describe("drafts for the Monday run (data spec section 9)", () => {
 
   it("reminder 2 to Thames offers the easier route", () => {
     const t2 = emails.find((d) => d.template === "T2")!;
-    expect(t2.subject).toBe("INV-2026-024: now 8 days overdue");
+    expect(t2.subject).toBe("INV-2026-024: now 12 days overdue");
     expect(t2.body).toContain("Payoneer (GBP) is also available");
   });
 

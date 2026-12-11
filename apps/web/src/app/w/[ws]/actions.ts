@@ -217,6 +217,9 @@ export async function uploadDocuments(slug: string, form: FormData) {
   if (rejected.length) back.set("rejected", rejected.slice(0, 3).join(" · ").slice(0, 400));
   if (added && form.get("read") === "on") back.set("run", await startRun(ws.id, "manual", user.id));
   refresh(slug);
+  // One file: straight to its own page, where the reading appears and can be confirmed.
+  const only = results.length === 1 ? results[0] : undefined;
+  if (only && only.status !== "rejected" && only.documentId) redirect(`/w/${slug}/documents/${only.documentId}?${only.status === "duplicate" ? "dup=1" : `added=1&run=${back.get("run") ?? ""}`}`);
   redirect(`/w/${slug}/documents?${back}`);
 }
 

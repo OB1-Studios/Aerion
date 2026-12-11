@@ -181,7 +181,7 @@ export default async function Landing() {
           <div className="max-w-md">
             <LogoFull className="w-[230px]" />
             <p className="mt-4 text-xs leading-relaxed">
-              Named after the Aerarium, the public treasury of ancient Rome. Hosted on Vultr in Singapore: Cloud Compute, Managed PostgreSQL and Object Storage. When AI reading is on, Vultr Serverless Inference reads documents in Vultr&rsquo;s US data centres.
+              Named after the Aerarium, the public treasury of ancient Rome. When AI reading is on, Google&rsquo;s Gemini reads your documents, photos included.
             </p>
           </div>
           <div className="max-w-sm text-xs leading-relaxed">
