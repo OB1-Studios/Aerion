@@ -80,7 +80,7 @@ The key is in `.env`. Both default models exist on it. In a browser, on simulate
 
 ### Checkpoint 7: live on Google Cloud (2026-12-12)
 
-The owner confirmed the credits. Project `gdp-event-uyb54g` (billing account "GDP Event Credit: BuilderSpace 2026"), region `asia-south1`. Live at https://aerion-706385395971.asia-south1.run.app.
+The owner confirmed the credits. Project `gdp-event-uyb54g`, region `asia-south1`. Live at https://aerion-706385395971.asia-south1.run.app. Each day's credit comes as a **new billing account** (same name, "GDP Event Credit: BuilderSpace 2026"); when the old one closes, the project's billing is cut and Cloud SQL is suspended. Fix: `gcloud billing projects link gdp-event-uyb54g --billing-account=<new id>`, then wait about 10 minutes for the database to resume (`gcloud sql instances describe aerion-db --format="value(state)"` shows `RUNNABLE`). Nothing is lost. Re-create the budget on the new account. On 2026-12-12 the account is `01869C-3810D9-E377E5`.
 
 - **Cloud Run** `aerion`: the `web` image with `RUNS_INLINE=1`, 1 vCPU, 1 GiB, one instance, CPU always on (Next's `after()` needs it to finish a run). Service account `aerion-web@…`.
 - **Cloud SQL** `aerion-db`: Postgres 17, `db-g1-small`, 10 GB, no backups. Migrated, demo loaded with `reset-demo`.

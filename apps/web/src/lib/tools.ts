@@ -60,6 +60,7 @@ export const TOOLS: Tool[] = [
   { section: "more", path: "/setup", label: "Setup", about: "Business details, bank accounts, invoice numbers and your mailbox.", icon: "checklist", count: "setupLeft" },
   { section: "more", path: "/settings", label: "Settings & people", about: "Who can approve, who is invited, and whether AI reads documents.", icon: "gear" },
   { section: "more", path: "/runs", label: "Run history", about: "Each time Aerion worked, step by step, with what it cost.", icon: "run" },
+  { section: "more", path: "/ai", label: "AI usage", about: "Every Gemini call: what it was for, tokens, cost and time.", icon: "sparkle" },
   { section: "more", path: "/rules", label: "Rules library", about: "The tax and banking rules Aerion applies, and where they come from.", icon: "sliders" },
   { section: "more", path: "/settings/data", label: "Export or delete your data", about: "Download everything, or delete the workspace.", icon: "doc", moreOnly: true },
 ];
