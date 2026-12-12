@@ -4,18 +4,21 @@ Aerion, built for the BuilderSpace Challenge 2026 (GDGoC IST and GDG Islamabad).
 
 | Name | Role | Contributions |
 | --- | --- | --- |
-| _Name_ | _e.g. Lead developer_ | _e.g. Workflow engine, payment matching, numbers check_ |
-| _Name_ | _e.g. AI and integrations_ | _e.g. Gemini reading of photos and documents, rewording, Urdu explanations_ |
-| _Name_ | _e.g. Design and frontend_ | _e.g. Screens, navigation, Google Stitch designs_ |
-| _Name_ | _e.g. Cloud and presentation_ | _e.g. Google Cloud deployment, demo video, documentation_ |
+| **Muhammad Aamir Saifi** | Team lead, cloud and integration | Led the team and the submission. Deployed Aerion on Google Cloud (Cloud Run, Cloud SQL, Cloud Storage, Secret Manager, Cloud Build, Gemini on Vertex AI). Built the AI usage page. Fixed runs left stuck by a restart, migrations on Windows and flaky tests. Set up the GitHub Pages site and CI fixes, and reviewed and merged changes |
+| **Muhammad Abdullah Mehmood Khan** | Lead developer | Built most of the product: the eight-step weekly workflow, payment matching, problem flags, the numbers check, invoices and retainers, credit notes, the tax-year pack, month-end close, ESFCA, imports, notifications, two-factor sign-in and backups. Gemini reading of photos and scans, Gemini rewording with the numbers check, Urdu explanations, the simpler screens and the README |
+| **Abduhoo bin Nasir** | Design and Google tools | Designed the home screen in Google Stitch. Tested Aerion's document-reading prompt in Google AI Studio, including a planted instruction it had to ignore. Collected the screenshots used as evidence |
+| **Fatima Asad** | Demo, launch and presentation | Produced the demo and launch videos, wrote and published the LinkedIn announcement, and prepared the presentation |
 
 ## Built during the event
 
+- Live deployment on Google Cloud: Cloud Run, Cloud SQL, Cloud Storage, Secret Manager, Cloud Build and Gemini on Vertex AI.
 - AI usage page: every Gemini call with its purpose, tokens, cost and time.
-- Live deployment on Google Cloud: Cloud Run, Cloud SQL, Cloud Storage, Secret Manager, Gemini on Vertex AI.
-- _Add anything else built during the sprint._
+- Fixes: runs cut off by a restart no longer block new runs; migrations run on Windows; the test database allows enough connections.
+- Google Stitch design of the home screen, and the Google AI Studio prompt test.
+- Documentation: the project overview, the Google Cloud deployment guide and this page.
+- Demo video, launch video and LinkedIn announcement.
 
 ## Built before the event
 
-- The workflow, invoices, matching, flags, emails, tax file, month-end close and team features.
+- The weekly workflow, invoices, matching, flags, emails, tax file, month-end close and team features.
 - Gemini reading photos and scans, Gemini rewording with the numbers check, explanations in English and Urdu.
