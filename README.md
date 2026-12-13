@@ -24,7 +24,7 @@
 
 **Live demo:** [aerion-706385395971.asia-south1.run.app](https://aerion-706385395971.asia-south1.run.app), on Google Cloud. Press **Try the demo**; the data is fictional.
 
-**Documentation:** [Technical document](docs/TECHNICAL.md) · [Architecture diagrams](docs/ARCHITECTURE.md) · [Project overview](docs/builderspace/PROJECT-OVERVIEW.md) · [Team](docs/builderspace/TEAM.md)
+**Documentation:** [Technical document (PDF)](docs/Aerion-Technical-Documentation.pdf) · [Architecture (PDF)](docs/Aerion-Architecture.pdf) · [Technical document](docs/TECHNICAL.md) · [Architecture diagrams](docs/ARCHITECTURE.md) · [Project overview](docs/builderspace/PROJECT-OVERVIEW.md) · [Team](docs/builderspace/TEAM.md)
 
 </div>
 

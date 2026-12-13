@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const names = ["1-system-overview", "2-code-structure", "3-weekly-run", "4-gemini-writes-code-checks", "5-one-payment", "6-data-model", "7-deployment-flow"];
-const md = readFileSync("docs/ARCHITECTURE.md", "utf8");
+const md = readFileSync("docs/ARCHITECTURE.md", "utf8").replace(/\r\n/g, "\n");
 const blocks = [...md.matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => m[1]);
 if (blocks.length !== names.length) throw new Error(`expected ${names.length} diagrams, found ${blocks.length}`);
 mkdirSync("docs/diagrams", { recursive: true });
